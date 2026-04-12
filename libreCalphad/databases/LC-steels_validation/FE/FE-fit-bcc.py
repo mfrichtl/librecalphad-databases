@@ -69,7 +69,7 @@ if os.path.exists("./_fitted_params.json"):
         params_json = json.load(f)
 else:
     params_json = {}
-params_json["FE"] = model_dict
+params_json["FE"].update({phase[0]: model_dict})
 with open("./_fitted_params.json", "w") as f:
     json.dump(params_json, f, indent=4)
 
