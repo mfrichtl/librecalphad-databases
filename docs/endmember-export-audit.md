@@ -1,24 +1,24 @@
 # Endmember export audit report architecture
 
-The reporting API lives in `libreCalphad/databases/endmember_audit.py`:
+The reporting API lives in `librecalphad_databases/endmember_audit.py`:
 
 ```text
 audit_endmember_export(planned_checks, findings=(), *, provenance=None) -> dict
 ```
 
 **The report builder assembles supplied findings; it does not run comparisons.**
-Read-only adapters in `libreCalphad/databases/endmember_registry_audit.py` now
+Read-only adapters in `librecalphad_databases/endmember_registry_audit.py` now
 compare selected fitted-model values with a caller-supplied stored registry.
-`libreCalphad/databases/endmember_runtime_audit.py` compares registry-derived
+`librecalphad_databases/endmember_runtime_audit.py` compares registry-derived
 expectations with supplied loaded reference dictionaries. These modules do not
 read assessment files, import/reload plugins or ESPEI/pycalphad, write results,
 or make fit-acceptance/promotion decisions.
-`libreCalphad/databases/endmember_native_audit.py` additionally reads supplied
+`librecalphad_databases/endmember_native_audit.py` additionally reads supplied
 seed databases to compare direct native parameter records and phase-wide hints.
 Effective pycalphad Model contributions and thermodynamic comparisons are not
 implemented. Separate orchestration and file I/O now live in
-`libreCalphad/databases/endmember_audit_runner.py`, with a thin FE driver in
-`libreCalphad/databases/LC-steels_validation/FE/audit_export.py`.
+`librecalphad_databases/endmember_audit_runner.py`, with a thin FE driver in
+`librecalphad_databases/LC-steels_validation/FE/audit_export.py`.
 
 FE unary endmembers are the first intended scientific test case, not an
 architectural restriction. Compound endmembers use the same report contract.
@@ -85,7 +85,7 @@ or that a fit/database has been approved. No `approved` field is generated.
 ## Example: record results without assuming a unary target
 
 ```python
-from libreCalphad.databases.endmember_audit import (
+from librecalphad_databases.endmember_audit import (
     AuditCheck, AuditFinding, EndmemberTarget, audit_endmember_export,
 )
 
@@ -173,10 +173,10 @@ compound key merely because its contents match.
 Example using isolated input dictionaries (not live assessment files):
 
 ```python
-from libreCalphad.databases.endmember_audit import (
+from librecalphad_databases.endmember_audit import (
     AuditCheck, EndmemberTarget, audit_endmember_export,
 )
-from libreCalphad.databases.endmember_registry_audit import (
+from librecalphad_databases.endmember_registry_audit import (
     compare_registry_model, compare_registry_parameter, compare_registry_alias,
 )
 
@@ -318,10 +318,10 @@ alias wrapper matching the current plugin convention (not loading that plugin):
 ```python
 import symengine as se
 
-from libreCalphad.databases.endmember_audit import (
+from librecalphad_databases.endmember_audit import (
     AuditCheck, EndmemberTarget, audit_endmember_export,
 )
-from libreCalphad.databases.endmember_runtime_audit import compare_runtime_reference
+from librecalphad_databases.endmember_runtime_audit import compare_runtime_reference
 from libreCalphad.models.energy import create_espei_custom_refstate_stable
 
 def expected_alias(alias):
@@ -456,10 +456,10 @@ import math
 from pycalphad import Database, variables as v
 import symengine as se
 
-from libreCalphad.databases.endmember_audit import (
+from librecalphad_databases.endmember_audit import (
     AuditCheck, EndmemberTarget, audit_endmember_export,
 )
-from libreCalphad.databases.endmember_native_audit import compare_native_parameter
+from librecalphad_databases.endmember_native_audit import compare_native_parameter
 
 seed = Database()
 seed.elements.update(("AL", "NI"))
@@ -497,7 +497,7 @@ loads the declared sources, invokes the runner, and writes `audit.json`. A
 caller-owned pure `validate_config` can enforce assessment-specific target rules.
 The FE wrapper supplies FE validation and registered LCRefState builders; generic
 code does not infer Fe registry conventions or normalization. See the
-[audit user guide and example](../libreCalphad/examples/endmember_export_audit/README.md)
+[audit user guide and example](../examples/endmember_export_audit/README.md)
 for the maintained walkthrough, including the current FE-specific CLI.
 
 Plan schema `"1.0"` is distinct from the report schema, even though both currently

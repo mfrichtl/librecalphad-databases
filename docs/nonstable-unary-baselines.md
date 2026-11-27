@@ -1,6 +1,6 @@
 # Nonstable unary baseline generation
 
-`libreCalphad.fitting.unary_baseline.run_nonstable_unary_baseline` generates a
+`librecalphad_databases.unary_baseline.run_nonstable_unary_baseline` generates a
 **disposable, unapproved baseline**, including native two-state GD. It does not
 select thermochemical observations, fit/apply offsets, recalculate melting
 continuity, implement a fit, or change live inputs. Completion does not establish
@@ -17,7 +17,7 @@ All paths are caller-selected; relative paths use the current working directory.
 Example for an already selected FCC Fe Cp candidate:
 
 ```python
-from libreCalphad.fitting.unary_baseline import run_nonstable_unary_baseline
+from librecalphad_databases.unary_baseline import run_nonstable_unary_baseline
 
 report = run_nonstable_unary_baseline({
     "candidate_directory": "/path/to/cp-handoff/cp-candidate",
@@ -144,7 +144,7 @@ No `offset-fit.json`, corrected stage, or offset-trial `trial.json` is produced.
 This bundle is not an input to the current stable-unary implementation/integration
 producer, and is not a fitted Gibbs candidate or dictionary-integration promotion.
 There is no automatic candidate pruning; retain required Cp provenance under the
-[candidate retention policy](candidate-fitting.md#candidate-artifact-retention).
+[candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention).
 
 **Next gate:** review melting continuity and fitted/native Cp parity before selecting
 thermochemical observations, reference mappings, scales, and weights for a

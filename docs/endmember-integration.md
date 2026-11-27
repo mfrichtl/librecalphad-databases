@@ -6,7 +6,7 @@ existing [full-database review](endmember-implementation.md); it does not introd
 a second scientific review stage, refit coefficients, or install anything live.
 
 On the user's explicit decision to promote fits into a named target thermodynamic
-dictionary, follow the [candidate retention policy](candidate-fitting.md#candidate-artifact-retention):
+dictionary, follow the [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention):
 retain one most recent selected compatible Cp/Gibbs pair for that target rather
 than the three-per-fit-type active history. Verify its lineage and pin any older
 source still required by retained review/application evidence until safe archival
@@ -16,7 +16,7 @@ the promotion decision does not bypass scoped application or live-installation g
 
 ## APIs and input ownership
 
-`libreCalphad.databases.endmember_integration` provides:
+`librecalphad_databases.endmember_integration` provides:
 
 - `build_endmember_change_set(baseline, proposed, *, plan, baseline_registry,
   proposed_registry, source_id, source_mode, review_findings=(), limitations=(),
@@ -50,14 +50,14 @@ can have an explicitly absent baseline; JSON null is not absence.
 ## Reading an existing completed review bundle
 
 File reading is separate, in
-`libreCalphad.databases.endmember_integration_io.load_endmember_change_set`:
+`librecalphad_databases.endmember_integration_io.load_endmember_change_set`:
 
 ```python
 from pycalphad import Database
 import json
 
-from libreCalphad.databases.endmember_integration_io import load_endmember_change_set
-from libreCalphad.databases.endmember_integration import plan_endmember_integration
+from librecalphad_databases.endmember_integration_io import load_endmember_change_set
+from librecalphad_databases.endmember_integration import plan_endmember_integration
 
 changes = load_endmember_change_set(
     "/path/to/candidate-results/fe-bcc-context-002",
@@ -195,7 +195,7 @@ remain separate future work. Historical completed bundles are never rewritten.
 and registry copies plus an application receipt:
 
 ```python
-from libreCalphad.databases.endmember_integration import apply_endmember_integration
+from librecalphad_databases.endmember_integration import apply_endmember_integration
 
 # Use the original trusted proposed database/registry, not the text expressions
 # in changes.to_dict(). Hashes bind the explicit application decision to this
@@ -243,7 +243,7 @@ Empty source findings remain `not_checked_no_findings`, not a successful review.
 ```python
 from hashlib import sha256
 from pathlib import Path
-from libreCalphad.databases.endmember_integration_io import (
+from librecalphad_databases.endmember_integration_io import (
     apply_endmember_integration_files,
 )
 

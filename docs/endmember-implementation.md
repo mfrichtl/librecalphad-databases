@@ -5,7 +5,7 @@ scientific acceptance, and live promotion. The functions below produce **new rev
 outputs**, not changes to the assessment or companion registry. A completed bundle
 does not approve a fit, resolve reference conventions, or accept export errors.
 
-The [candidate retention policy](candidate-fitting.md#candidate-artifact-retention)
+The [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention)
 applies to upstream Cp/Gibbs fitting histories, not these implementation/review
 outputs. Preserve any older candidate/trial dependency needed by a retained
 implementation until safe archival/consolidation is verified. Generating an
@@ -14,7 +14,7 @@ implementation or preview does not trigger promotion cleanup or prune inputs.
 ## Layers and current scope
 
 The reusable transfer layer is
-`libreCalphad.databases.endmember_implementation`:
+`librecalphad_databases.endmember_implementation`:
 
 - `EndmemberImplementationPlan` identifies a target by phase and **ordered
   sublattice constituent array**, with explicit site ratios, parameter types,
@@ -48,7 +48,7 @@ not to this copying layer. Producers must supply trustworthy, coordinated genera
 records/resources and declare their supported physics. The core cannot prove that
 arbitrary caller-supplied records implement a fitted model correctly.
 
-The **first producer** is `libreCalphad.fitting.unary_implementation`, consuming
+The **first producer** is `librecalphad_databases.unary_implementation`, consuming
 the saved [stable-unary thermochemical trials](thermochemical-trials.md). BCC Fe is
 the first test case, not a hard-coded target in the API. This producer supports the
 same narrow stable-unary models/basis as those trials (one non-vacancy atom per
@@ -68,12 +68,12 @@ trial. The following is an invocation example, **not authorization to run on liv
 inputs or approval of the historical BCC fit**:
 
 ```python
-from libreCalphad.fitting.unary_implementation import (
+from librecalphad_databases.unary_implementation import (
     plan_unary_trial_implementation,
     run_unary_trial_implementation,
 )
 
-trial = "libreCalphad/databases/LC-steels_validation/FE/fe-bcc-thermo-003"
+trial = "librecalphad_databases/LC-steels_validation/FE/fe-bcc-thermo-003"
 reason = "Review the selected BCC Fe implementation in the full assessment"
 
 plan = plan_unary_trial_implementation(
@@ -194,7 +194,7 @@ implementation or live changes.
 
 ### Existing context reader
 
-The optional context review in `libreCalphad.fitting.implementation_context`
+The optional context review in `librecalphad_databases.implementation_context`
 expands selection to **every supplied dataset whose phase list includes the selected
 phase or a phase identified in the shared-symbol consumer inventory**. For BCC Fe,
 that includes FCC/BCC difference tables and GAS tables if GAS refers to `GHSERFE`.

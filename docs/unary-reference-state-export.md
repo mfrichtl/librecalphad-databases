@@ -13,7 +13,7 @@ parameters. The existing architecture has two coordinated channels:
 | Reference-state registry | librecalphad-refstates, `LCRefstates.json` | Store approved model dictionaries and stable-phase symbol aliases. |
 | Gibbs expression builder | librecalphad, `libreCalphad/models/energy.py` | `create_espei_custom_refstate_stable` builds the non-native Gibbs terms used for both stable and other phase entries. |
 | ESPEI plugin | librecalphad-refstates, `refstate.py` and `setup.py` | Register `LCRefState` and construct the three dictionaries consumed by ESPEI. |
-| Native model parameters | librecalphad, `libreCalphad/databases/db_utils.py` | `upsert_db_param_from_models` supplies native pycalphad contributions in a seed database. |
+| Native model parameters | librecalphad, `librecalphad_databases/db_utils.py` | `upsert_db_param_from_models` supplies native pycalphad contributions in a seed database. |
 | SER metadata | librecalphad-refstates, `LCSERparams.json` | Supply reference phase, molar mass, and reference H/S metadata. |
 
 This document describes the implemented data flow and recommended review process.
@@ -41,7 +41,7 @@ native `THETA` must not also contribute to a weighted Einstein endmember.
 
 This is a registry input representation, not a new Cp fitter or support
 for weighted modes in the existing Fe trial/transfer commands. Graphite's
-[review procedure](../libreCalphad/databases/LC-steels_validation/C/README.md#pre-calibration-energy-review)
+[review procedure](../librecalphad_databases/LC-steels_validation/C/README.md#pre-calibration-energy-review)
 verifies and maps the saved named Cp coefficients and checks a fresh,
 isolated ESPEI run and XML round-trip. The weighted term is active for
 `0 < T < 10000 K`; the current XML serializer reloads its lower endpoint
@@ -96,14 +96,14 @@ loaded reference dictionaries. Native adapters compare direct seed parameter
 records and selected phase hints. Keys, bounds, normalization bases, and comparison
 conventions are explicit; plugins are not imported/reloaded automatically.
 Effective Model contributions and thermodynamic comparisons are not yet validated.
-The [audit user guide](../libreCalphad/examples/endmember_export_audit/README.md)
+The [audit user guide](../examples/endmember_export_audit/README.md)
 explains how the FE driver joins these adapters using explicit file inputs and a
 declared scope. Its CLI does not import/reload the plugin or ESPEI; runtime
 dictionaries must be supplied by a calling process. The example plan is not a
 vetted live export or approval policy.
 
 Two-state `GD` transfer shares the expression-named binding used by Cp and Gibbs
-evaluation; see the [two-state binding contract](candidate-fitting.md#two-state-gibbs-difference-binding).
+evaluation; see the [two-state binding contract](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#two-state-gibbs-difference-binding).
 It stores the supplied Gibbs difference, not an integrated Cp or the complete
 two-state Gibbs contribution. Cache entries are not coefficient authority. This
 does not change native activation, temperature windows, or establish Model parity.
@@ -421,7 +421,7 @@ existing fits, dependencies, or phase definitions:
   can change generated references even if the JSON is unchanged. Record both
   repository revisions and the ESPEI/pycalphad versions with validation results.
 - The BCC `FE-fit-bcc.py` fits/saves candidates only; see the
-  [candidate-fit guide](candidate-fitting.md#bcc-fe-driver). Use the separate
+  [Fe candidate driver guide](fe-candidate-driver.md). Use the separate
   [trial workflow](thermochemical-trials.md) for supported disposable exports.
   Neither a candidate bundle nor a disposable export constitutes scientific
   acceptance or authorizes live promotion.

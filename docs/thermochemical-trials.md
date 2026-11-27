@@ -5,7 +5,7 @@ candidate can be exported through the companion LCRefState plugin into a trial
 database, compared with energy/entropy measurements, and given a separately fitted
 affine correction. The Cp candidate and all source inputs remain unchanged.
 
-Follow the [candidate retention policy](candidate-fitting.md#candidate-artifact-retention):
+Follow the [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention):
 keep the latest three complete Gibbs candidate folders per target during fitting,
 separately from the three Cp folders. Baseline/corrected stages within one trial
 count as one candidate. Pin any older Cp/trial folder still required by a retained
@@ -54,94 +54,25 @@ interphase comparisons together. Keep that check separate from fitting offsets.
 
 ## Fixed two-state energy baseline (in memory)
 
-The first two-state energy-fitting layer is available independently of the trial
-runner. It **does not enable FCC/nonstable export or offset fitting**. Given an
-in-memory `CandidateFit` and its original model definitions:
-
-```python
-from libreCalphad.fitting import (
-    prepare_fixed_energy_models, evaluate_twostate_baseline,
-)
-
-prepared = prepare_fixed_energy_models(
-    candidate, original_models, reset_offsets=True,
-)
-two_state = prepared["models"]["two-state"]
-review = evaluate_twostate_baseline(
-    [300.0, 800.0, 1500.0],
-    expression=two_state["expression"],
-    coefficients=candidate.coefficients["two-state"],
-    normalization_basis=prepared["normalization_basis"],
-)
-```
-
-`prepare_fixed_energy_models` requires exact agreement with the candidate's
-original `model_configuration` and exact named coefficient coverage. All returned
-coefficient instructions are `[saved_value, "fix"]`; optimizer indices, cached
-`symbols`/`variable_values`, and unrelated metadata are not active coefficients.
-Expression objects and numeric temperature bounds are copied without changing
-their conventions. Preparation recognizes the Cp adapter's model families, but
-does **not** establish their energy-evaluation or export support. Unknown families
-are rejected, never dropped. No phase, reference mapping, or compound normalization
-is inferred.
-
-The required boolean `reset_offsets` makes resetting explicit. With `True`, present
-`offset.HM`/`enthalpy`, `offset.SM`/`entropy`, `HM_increment`, `SM_increment`, and
-`melt.solid_enthalpy`/`solid_entropy` become zero; `offset_resets` records their
-previous and new values. Duplicate aliases and malformed increment values are
-rejected. Missing optional terms are not inserted. With `False`, their saved values
-are retained. Neither choice changes the saved named Cp coefficients. Zero melt
-constants are placeholders for later continuity recalculation, not a completed
-total-energy baseline. The returned models are configuration objects: infinite
-temperature bounds remain numeric, not strict-JSON evidence tags.
-
-Numerically invalid candidates are rejected. A valid but non-converged candidate
-requires `acknowledge_nonconverged=True`; its outcome is preserved. An all-fixed
-candidate remains `not_optimized`. This acknowledgment covers preparation only,
-not later trial, implementation, or promotion gates. The caller remains responsible
-for candidate bundle/hash verification before supplying the in-memory object.
-
-`evaluate_twostate_baseline` accepts a trusted Gibbs-difference expression and named
-scalar coefficients. It binds actual expression symbols through the shared
-two-state helper, then differentiates
-`G = -R*T*log(1 + exp(-delta_G/(R*T)))` to obtain HM, SM, and CPM. In particular,
-temperature-dependent gaps retain their first/second-derivative contributions.
-It returns finite strict-JSON evidence with aligned `temperature` and `properties`
-(`GM`, `HM`, `SM`, `CPM`), named coefficients, units, the declared basis, gas
-constant, and an explicit **two-state contribution only** scope. It is not the
-whole phase Gibbs energy or an independently established H/S reference.
-
-Only nonempty one-dimensional positive finite temperature sequences are accepted.
-Pressure dependence, missing/malformed required coefficients, and undefined or
-nonfinite predictions fail explicitly. No masks, native GD window, melting policy,
-site-ratio conversion, T=0 limit, or extrapolation validity is inferred. Cp comes
-from Gibbs derivatives, not the legacy sanitized Cp evaluator. The existing energy
-formula is unchanged: finite evaluations can still lose precision (for example,
-`log(1+exp(...))` at low temperature); this is not the deferred numerical-stability
-fix. The legacy Cp `nan_to_num` behavior also remains unchanged.
-
-Neither function fits, reads/writes files, discovers plugins, or changes inputs.
-Imports are lightweight; scientific dependencies load only on invocation. The
-separately invoked [nonstable unary baseline producer](nonstable-unary-baselines.md)
-now handles disposable LCRefState/native generation, including two-state GD,
-without fitting offsets. Native/export parity, melting continuity, and
-observation/offset calibration remain separate subsequent steps. The current
-stable-unary offset trial runner still rejects two-state models.
+Use `prepare_fixed_energy_models` and `evaluate_twostate_baseline` from
+`libreCalphad.fitting` for [in-memory preparation and evaluation](https://github.com/mfrichtl/librecalphad/blob/main/docs/energy-baselines.md).
+The [nonstable unary baseline producer](nonstable-unary-baselines.md) is a
+separate step. The stable offset trial still rejects two-state models.
 
 ## BCC Fe command
 
 From the repository root, using trusted local inputs:
 
 ```sh
-python3 libreCalphad/databases/LC-steels_validation/FE/FE-review-bcc.py \
-  --candidate-directory libreCalphad/databases/LC-steels_validation/FE/fe-bcc-001 \
-  --models-file libreCalphad/databases/LC-steels_validation/FE/FE-params.json \
+python3 librecalphad_databases/LC-steels_validation/FE/FE-review-bcc.py \
+  --candidate-directory librecalphad_databases/LC-steels_validation/FE/fe-bcc-001 \
+  --models-file /path/to/FE-params.json \
   --datasets-directory /path/to/ESPEI-datasets/datasets/1-unary/Fe/non-equilibrium-thermochemical \
   --registry-file /path/to/librecalphad-refstates/LCRefstates.json \
   --ser-file /path/to/librecalphad-refstates/LCSERparams.json \
   --plugin-source /path/to/librecalphad-refstates/refstate.py \
-  --seed-database libreCalphad/databases/LC-steels-thermo.xml \
-  --output-dir libreCalphad/databases/LC-steels_validation/FE/fe-bcc-thermo-001 \
+  --seed-database librecalphad_databases/LC-steels-thermo.xml \
+  --output-dir librecalphad_databases/LC-steels_validation/FE/fe-bcc-thermo-001 \
   --energy-scale 1000 --entropy-scale 1 \
   --increment-reference-temperature 298.15 \
   --reference-convention 'GM/HM use a fixed enthalpy zero; SM is absolute; declared, not independently verified' \
@@ -156,7 +87,7 @@ the candidate bundle or dataset tree. Partial failures are retained with an
 `.incomplete` marker. A complete bundle requires `manifest.json` and no marker.
 The completion manifest hashes every artifact; completion is not scientific approval.
 Use the appropriate database validation folder for Gibbs-energy candidates and
-follow the shared [candidate retention policy](candidate-fitting.md#candidate-artifact-retention).
+follow the shared [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention).
 
 `--trusted-inputs` acknowledges execution of the selected plugin source and symbolic
 model parsing. These are **not a sandbox or a safe interface for untrusted inputs**.
@@ -237,7 +168,7 @@ At this boundary **DH/DS mean same-phase increments from an explicitly supplied
 reference temperature**. Verify that the original table actually uses that
 reference before supplying it. A quantity measured for one phase but referenced
 to a different phase at a fixed temperature needs an explicit mapping outside
-this reader (for example, [Orr and Chipman's FCC Fe entropy table](../libreCalphad/databases/LC-steels_validation/FE/README.md#bcc-thermochemical-exportreview-trial)).
+this reader (for example, [Orr and Chipman's FCC Fe entropy table](../librecalphad_databases/LC-steels_validation/FE/README.md#bcc-thermochemical-exportreview-trial)).
 Outputs such as `DH-BCC_A2-FCC_A1` are same-temperature interphase differences
 and are not used by this first unary calibration. Formation properties
 also need separate declared reference mappings and are not reinterpreted here.
@@ -321,7 +252,7 @@ in the completion manifest. Dynamic report text is HTML-escaped. Trial reports n
 longer generate `report.md`; input Cp candidate reports and existing completed
 trial bundles remain unchanged. Newly saved Cp candidates include both Markdown
 and standalone HTML reports; see the
-[candidate-fit guide](candidate-fitting.md#save-a-candidate-review-bundle).
+[candidate-fit guide](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#save-a-candidate-review-bundle).
 
 Absolute error metrics are not pooled across different outputs/units. Joint
 least-squares contributions are dimensionless after the declared residual scaling;
