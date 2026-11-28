@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from pycalphad import variables as v
 import pytest
 
 
@@ -31,7 +32,7 @@ def _synthetic(temperatures, reference="synthetic A"):
             y = theta / x
             return y * y * math.exp(-y) / math.expm1(-y) ** 2
 
-        return 24.943416 * (.5 * acoustic + .5 * (
+        return 3 * float(v.R) * (.5 * acoustic + .5 * (
             .15 * einstein(.7) + .85 * einstein(1.4)
         ) + .07 * x**4 / (1 + x**3))
 

@@ -80,15 +80,12 @@ def native_ground_state_gibbs(key, critical, p, beta, site_ratios):
 
 
 @pytest.mark.parametrize("key,critical,p,beta,site_ratios", CASES)
-@pytest.mark.parametrize("common_R", [False, True], ids=["declared-R-conversion", "common-R"])
 def test_xiong_energies_match_native_with_explicit_ground_state_reference(
-    key, critical, p, beta, site_ratios, common_R, monkeypatch,
+    key, critical, p, beta, site_ratios,
 ):
     temperature, gibbs = native_ground_state_gibbs(key, critical, p, beta, site_ratios)
     entropy = -sp.diff(gibbs, temperature)
     enthalpy = gibbs + temperature * entropy
-    if common_R:
-        monkeypatch.setattr(en, "R", float(v.R))
     temperatures = critical * np.array([
         0.001, 0.03, 0.3, 0.8, 0.999999, 1., 1.000001, 1.5, 5., 100.,
     ])
@@ -98,7 +95,7 @@ def test_xiong_energies_match_native_with_explicit_ground_state_reference(
     ):
         expected = np.array([
             float(expression.subs(temperature, float(t))) for t in temperatures
-        ]) * (en.R / float(v.R))
+        ])
         for values in (temperatures.tolist(), temperatures):
             actual = function(values, beta, p, critical)
             assert np.all(np.isfinite(actual))
@@ -127,25 +124,21 @@ def test_xiong_both_transition_endpoints_match_native_without_continuity_adjustm
              native_branch + temperature * native_entropy),
         ):
             assert float(actual.subs({v.T: critical})) == pytest.approx(
-                float(expected.subs(temperature, critical)) * en.R / float(v.R),
+                float(expected.subs(temperature, critical)),
                 rel=1e-12, abs=1e-10,
             )
 
 
 @pytest.mark.parametrize("key,critical,p,beta,site_ratios", CASES)
 @pytest.mark.parametrize("container", ["scalar", "list", "array"])
-@pytest.mark.parametrize("common_R", [False, True], ids=["declared-R-conversion", "common-R"])
 def test_xiong_cp_matches_native_gibbs_derivatives(
-    key, critical, p, beta, site_ratios, container, common_R, monkeypatch,
+    key, critical, p, beta, site_ratios, container,
 ):
     temperatures = np.unique(np.concatenate((
         critical*np.geomspace(0.001, 100., 101),
         critical*np.array([0.5, 0.999999, 1., 1.000001, 1.5, 2.]),
     )))
     expected_native = native_magnetic_cp(key, critical, p, beta, site_ratios, temperatures)
-    native_R = float(v.R)
-    if common_R:
-        monkeypatch.setattr(hc, "R", native_R)
     parameters = {"beta": beta, "p": p, key: critical}
     before = deepcopy(parameters)
     if container == "scalar":
@@ -154,10 +147,7 @@ def test_xiong_cp_matches_native_gibbs_derivatives(
         data = temperatures.tolist() if container == "list" else temperatures.copy()
         actual = hc._xiong_Cp(data, **parameters)
     assert np.all(np.isfinite(actual))
-    # R differs in the installed engines. This explicit conversion tests formula
-    # equivalence, not unconverted numerical equality or experimental molar basis.
-    np.testing.assert_allclose(actual, expected_native*(hc.R/native_R),
-                               rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(actual, expected_native, rtol=1e-12, atol=1e-12)
     assert parameters == before
 
 
@@ -167,12 +157,11 @@ def test_all_fixed_candidate_uses_native_compatible_magnetic_cp(
 ):
     temperatures = critical*np.array([0.1, 0.5, 0.999999, 1., 1.000001, 1.5, 3.])
     expected = native_magnetic_cp(key, critical, p, beta, site_ratios, temperatures)
-    expected *= hc.R/float(v.R)
     models = {"xiong": {"beta": [beta, "fix"], "p": [p, "fix"], key: [critical, "fix"]}}
     original = deepcopy(models)
     candidate = fit_heat_capacity_candidate(
         pd.DataFrame({"temperature": temperatures, "Cp": expected}), models,
-        normalization_basis="synthetic one-atom unary molar basis; explicit native-R conversion",
+        normalization_basis="synthetic one-atom unary molar basis",
     )
     assert candidate.outcome == "not_optimized"
     assert not candidate.optimizer.performed

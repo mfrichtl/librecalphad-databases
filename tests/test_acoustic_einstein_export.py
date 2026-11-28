@@ -24,7 +24,7 @@ def test_acoustic_einstein_export_matches_quadrature_and_xml(tmp_path, offset):
         def oscillator(z):
             return z**2 * np.exp(-z) / np.expm1(-z)**2
 
-        return 24.943416 * (
+        return 3 * float(v.R) * (
             w * (x*x/(x*x+a*a))**1.5
             + (1-w) * (weight*oscillator(b/x) + (1-weight)*oscillator(c/x))
             + k*x**4/(1+x**3)

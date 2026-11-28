@@ -28,6 +28,9 @@ a pairwise prediction, not a measured atmospheric-pressure melting point.
 All four Fe crossings are unchanged (1184, 1665, 1809, and 3133.345 K).
 No Fe–C mixing or alloy equilibria, carbon gas, or pressure dependence
 were validated.
+The difference above is from the historical replay. Use LibreCalphad
+revision `0973810` to reproduce it; current tools use pycalphad's gas
+constant for new evaluations.
 
 The tracked [liquid-he2022-installed-fit.tar.xz](liquid-he2022-installed-fit.tar.xz)
 contains the selected Cp/reference review, fixed Gibbs candidate, and

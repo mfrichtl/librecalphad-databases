@@ -87,6 +87,9 @@ def _recipe(model):
         return {"debye": {"theta": [2100., [500., 4000.], "fit"]}}, {"debye": {"theta": 2000.}}
     if model != "acoustic-einstein":
         raise ValueError(f"Unknown diamond Cp model: {model}")
+    from pycalphad import variables as v
+
+    three_r = 3 * float(v.R)
     x = "(T/1000)"
     acoustic = f"({x}**2/({x}**2+a**2))**(3/2)"
 
@@ -99,7 +102,7 @@ def _recipe(model):
     # a, b, and c are temperatures divided by 1000 K. Separate the two
     # Einstein temperature bounds to prevent equivalent swapped mode labels.
     symbolic = {
-        "expression": f"24.943416*(w*{acoustic} + (1-w)*({optical}) + {correction})",
+        "expression": f"{three_r}*(w*{acoustic} + (1-w)*({optical}) + {correction})",
         "a": [.3, [.02, 3.], "fit"],
         "b": [.8, [.05, 1.], "fit"],
         "c": [1.8, [1., 6.], "fit"],

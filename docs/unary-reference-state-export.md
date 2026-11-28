@@ -66,11 +66,13 @@ authorize use of a fit as a live reference state.
 `"acoustic_einstein": {"a": ..., "b": ..., "c": ..., "k": ..., "v": ..., "w": ...}`
 exports the fixed diamond Cp recipe via real analytic antiderivatives. With
 \(x=T/(1000\,\mathrm K)\) and \(E(z)=z^2 e^{-z}/(1-e^{-z})^2\), its Cp is
-\(24.943416 [w(x^2/(x^2+a^2))^{3/2}+
+\(3R [w(x^2/(x^2+a^2))^{3/2}+
 (1-w)(vE(b/x)+(1-v)E(c/x))+kx^4/(1+x^3)]\) in J/(mol·K). The mode scales and
 weights are named directly, with \(a>0\), \(0<b<c\), \(k\ge0\), and both
-weights in \([0,1]\). Before the optional `offset` (`HM`, `SM`), the
-thermal limits \(H(0^+)\) and \(S(0^+)\) are both zero. There are no native
+weights in \([0,1]\). The fitter and builder both use `pycalphad.variables.R`
+(installed diamond evidence used the earlier value). Before the optional
+`offset` (`HM`, `SM`), the thermal limits \(H(0^+)\) and \(S(0^+)\) are
+both zero. There are no native
 terms or zero-point energy in this export. Only the optional affine offset
 may accompany the block.
 
@@ -289,7 +291,7 @@ and ground-state reference convention are unchanged. Specifically,
 `G_native(0+)=-A*0.38438376*Tc/(p*D)` and `G_native'(0+)=A`.
 The helpers have zero G/H/S at zero temperature; this does not establish that
 direct native masked-expression evaluation at `T=0` is defined. Cp comparisons
-are on positive temperatures with an explicit gas-constant convention. For a
+are on positive temperatures and use the same gas constant. For a
 single NT contribution, use its positive Neel temperature as the energy helpers'
 `Tc` argument; their signatures do not infer the native parameter type.
 
@@ -309,7 +311,7 @@ requires a separate decision.
 `test_energy.py` retains derivative, zero-limit, and quadrature checks, including
 explicit endpoint jumps rather than the former near-continuity assumption.
 `test_magnetic_cp_parity.py` independently compares actual native Gibbs branches
-and their derived G/H/S/Cp, with declared reference and gas-constant conversions.
+and their derived G/H/S/Cp after converting the magnetic reference only.
 Synthetic magnetic Cp fixtures use the corrected formula. Historical candidate
 and baseline bundles are unchanged; they are not revalidated or refitted by this
 code correction. Native parameter transfer, phase hints, SER, and live registries
@@ -409,14 +411,15 @@ existing fits, dependencies, or phase definitions:
   element can affect other unary and alloy descriptions; decide on a tested,
   endmember-safe treatment before implementation.
 - Magnetic coefficient placement now matches installed pycalphad 0.11.2; the
-  native branch jumps, ground-state reference difference, and gas-constant
-  convention still require explicit review as described above. Historical fits
-  made with the old formula are not automatically revalidated.
+  native branch jumps and ground-state reference difference still require
+  explicit review as described above. Historical fits made with the old formula
+  are not automatically revalidated.
 - Native two-state Cp remains active above `T_melt`, whereas the Cp fitter
   replaces non-lattice/non-magnetic solid contributions there. A correction must
   also preserve the intended G/S boundary matching.
-- The fitter uses `R=8.314472`; pycalphad 0.11.2 uses `R=8.3145`. Set and test the
-  numerical convention rather than silently changing existing fitted curves.
+- Current LibreCalphad fitting and expression builders use `pycalphad.variables.R`
+  (`8.3145` J/(mol·K) in 0.11.2). Historical fits and XML may use earlier values;
+  review that convention separately and replay with the recorded code revisions.
 - The plugin relies on the Gibbs builder in librecalphad, so changing that code
   can change generated references even if the JSON is unchanged. Record both
   repository revisions and the ESPEI/pycalphad versions with validation results.
