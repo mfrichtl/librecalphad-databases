@@ -20,6 +20,25 @@ following paths are relative to the root of each archive:
 | Liquid | [`fe-liquid-installed-fit.tar.xz`](fe-liquid-installed-fit.tar.xz) | `fe-liquid/gibbs-001/report.html` |
 | Gas | [`fe-gas-installed-fit.tar.xz`](fe-gas-installed-fit.tar.xz) | `fe-gas/implementation-report-001/report.html` |
 
+### Magnetic convention of the installed fits
+
+| Installed fit | Xiong convention used |
+| --- | --- |
+| `BCC_A2` (`fe-bcc-003` / `fe-bcc-thermo-004`) | **Previous**: Xiong as implemented in pycalphad 0.11.2 |
+| `FCC_A1` (`fe-fcc-bendick-high-sensitivity-001`) | **Previous**: Xiong as implemented in pycalphad 0.11.2, even though the magnetic coefficients were fixed |
+| `LIQUID` (`cp-001` / `gibbs-001`) | **Previous**: Xiong as implemented in pycalphad 0.11.2 |
+| `GAS` (`cp-002` / `gibbs-002`) | No Xiong term; its Gibbs calibration used the installed liquid as the comparator |
+
+The previous convention placed the low-temperature \(\tau^{21}/1617\) term
+outside the \(0.63570895(1/p-1)\) multiplier. **New fits use the corrected
+Xiong equation**, with that term inside the multiplier and zero magnetic
+contribution for non-positive moments. See the
+[equations and engine requirement](../../../docs/unary-reference-state-export.md#magnetic-cp-and-ghs-convention).
+The installed coefficients, XML, and archived results have not been refitted
+or changed. Use the recorded software for historical replay. When reassessing
+these fits, compare a new candidate against the archived baseline and review
+any effect on the Gibbs calibration before changing an installed reference.
+
 From the repository root, list an archive, extract its standalone review, or
 unpack all members into a fresh directory. For example, for BCC:
 
@@ -68,7 +87,8 @@ the stages as originally reviewed, not what is retained today.
 The installed `FCC_A1` `FE:VA` fit is recorded in LC-steels commit `29db7dc`,
 with the matching `FE-FCC_A1` registry entry in `librecalphad-refstates` commit
 `9a964b4`. The basis is per mole of Fe atoms, excluding vacancies, with no
-site-ratio conversion.
+site-ratio conversion. The installed fit used the
+[previous Xiong convention](#magnetic-convention-of-the-installed-fits).
 
 - **Cp data selection.** Exclude eleven Bendick (1982) Cp rows from 1184 through
   1665 K (inclusive), plus the three highest-temperature rows at 1700, 1750, and
@@ -114,7 +134,9 @@ installation status.
 
 The BCC archive above contains the standalone all-phase review, selected
 pair, calibration reports, and installation receipt. Older BCC runs and the
-benchmark were not moved.
+benchmark were not moved. The installed pair used the
+[previous Xiong convention](#magnetic-convention-of-the-installed-fits);
+the driver now uses the corrected equation through LibreCalphad.
 
 From the repository root, with the package installed:
 
@@ -244,7 +266,9 @@ liquid–BCC Gibbs equality and a fusion enthalpy of 13.807 kJ/mol Fe at
 fit target.
 
 The selected `cp-001` and `gibbs-001` pair is installed in
-`LC-steels-thermo.xml`. The approved change replaces `GLIQFE` and native Fe
+`LC-steels-thermo.xml` and used the
+[previous Xiong convention](#magnetic-convention-of-the-installed-fits).
+The approved change replaces `GLIQFE` and native Fe
 `GD`, sets the LIQUID phase hint to `p=0.25`, and updates only `FE-LIQUID`
 in the companion registry. The two-state term stays solely in native `GD`.
 `LC-steels-input.xml`, SER metadata, and other phases are unchanged.
@@ -336,4 +360,8 @@ For a phase with a `melt` model, the selected lattice (Einstein, Holzapfel, or n
 
 The generated custom Gibbs reference state retains pycalphad's Einstein and Xiong solid contributions above `T_melt` and matches Gibbs energy and entropy at the boundary.
 
-The Xiong magnetic heat capacity follows `Cp = -T * d²G/dT²` for the Gibbs energy in equations (12)–(14) of Xiong et al. (2012), doi:10.1016/j.calphad.2012.07.002. Earlier versions included an extra `T/Tcrit` multiplier in the magnetic heat capacity. Fits made with that expression should be repeated against the experimental CPM datasets and reviewed before updating database parameters; existing fitted parameters and databases are not automatically changed.
+New Xiong fits follow `Cp = -T * d²G/dT²` using the
+[corrected convention](../../../docs/unary-reference-state-export.md#magnetic-cp-and-ghs-convention).
+The still earlier extra `T/Tcrit` factor in Cp is a separate historical issue;
+it is not the low-temperature term placement that distinguishes the installed
+fits from the current convention.

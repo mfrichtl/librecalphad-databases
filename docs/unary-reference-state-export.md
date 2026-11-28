@@ -273,36 +273,33 @@ difference explicitly before combining expressions or calibrating offsets.
 ### Magnetic Cp and G/H/S convention
 
 `_xiong_Cp`, `_xiong_gibbs` (numeric and symbolic), `_xiong_entropy`, and
-`_xiong_enthalpy` follow the installed native pycalphad Xiong low-branch
-coefficient placement. This establishes implementation compatibility, not an
-independent verification of the published formula. With
-`tau=T/Tc`, `A=R*ln(beta+1)`, `B=0.63570895*(1/p-1)`, and
+`_xiong_enthalpy` use Eq. 13 of [Xiong et al. (2012)](https://doi.org/10.1016/j.calphad.2012.07.002)
+as corrected in [pycalphad #752](https://github.com/pycalphad/pycalphad/pull/752).
+With `tau=T/Tcrit`, `A=R*ln(1+max(beta,0))`, `B=0.63570895*(1/p-1)`, and
 `D=0.33471979+0.49649686*(1/p-1)`, the ground-state-referenced low branch is:
 
 ```text
-G = -A*T/D * (B*(tau**3/6 + tau**9/135 + tau**15/600) + tau**21/1617)
-S =  2*A/D * (B*(tau**3/3 + tau**9/27 + tau**15/75) + tau**21/147)
+G = -A*T*B/D * (tau**3/6 + tau**9/135 + tau**15/600 + tau**21/1617)
+S =  2*A*B/D * (tau**3/3 + tau**9/27 + tau**15/75 + tau**21/147)
 H = G + T*S
+Cp = 2*A*B/D * (tau**3 + tau**9/3 + tau**15/5 + tau**21/7)
 ```
 
-The last term is **outside** the `B` multiplier. The high-temperature branches
-and ground-state reference convention are unchanged. Specifically,
+The last term is **inside** the `B` multiplier, unlike pycalphad 0.11.2.
+`beta <= 0` gives no magnetic contribution on either branch. For positive
+moments, the high-temperature branch and ground-state reference are unchanged:
 `G_ground=G_native-G_native(0+)-T*G_native'(0+)`, where
-`G_native(0+)=-A*0.38438376*Tc/(p*D)` and `G_native'(0+)=A`.
+`G_native(0+)=-A*0.38438376*Tcrit/(p*D)` and `G_native'(0+)=A`.
 The helpers have zero G/H/S at zero temperature; this does not establish that
 direct native masked-expression evaluation at `T=0` is defined. Cp comparisons
 are on positive temperatures and use the same gas constant. For a
 single NT contribution, use its positive Neel temperature as the energy helpers'
 `Tc` argument; their signatures do not infer the native parameter type.
 
-Branchwise, `Cp=-T*G''=H'=T*S'`. Exactly at `Tc`, the helpers select the low
-branch. **Native G/H/S branches are not made continuous**: their endpoint
-differences are not solely coefficient-rounding errors. For example, with
-`p=0.25`, `beta=0.7`, `Tc=67 K`, and the fitter's gas constant, high-minus-low
-endpoint differences are approximately `delta_G=-0.0909012 J/mol`,
-`delta_H=1.90899 J/mol`, and `delta_S=0.0298491 J/(mol K)`. Do not interpret
-these preserved implementation jumps as approved latent heat or physical
-transition behavior. Integrating branchwise Cp across the transition must
+Branchwise, `Cp=-T*G''=H'=T*S'`. Exactly at `Tcrit`, the helpers select the low
+branch. **No continuity adjustment is applied.** Small differences remain
+with the published rounded coefficients; do not interpret them as latent heat
+or physical transition behavior. Integrating branchwise Cp across the transition must
 explicitly account for the H/S jumps to reproduce these helpers; Cp values do
 not include a delta contribution. A high-branch affine continuity correction
 would preserve branchwise Cp but change native energy/entropy agreement and
@@ -310,12 +307,12 @@ requires a separate decision.
 
 `test_energy.py` retains derivative, zero-limit, and quadrature checks, including
 explicit endpoint jumps rather than the former near-continuity assumption.
-`test_magnetic_cp_parity.py` independently compares actual native Gibbs branches
-and their derived G/H/S/Cp after converting the magnetic reference only.
-Synthetic magnetic Cp fixtures use the corrected formula. Historical candidate
-and baseline bundles are unchanged; they are not revalidated or refitted by this
-code correction. Native parameter transfer, phase hints, SER, and live registries
-are not changed by updating these helpers.
+`test_magnetic_cp_parity.py` checks G/H/S/Cp through `pycalphad.calculate()`
+after converting the magnetic reference only. Before exporting a new Xiong fit,
+verify that the native engine contains #752 or an equivalent correction.
+The XML parameter records do not encode the convention. The historical installed
+fits are identified in the [Fe assessment README](../librecalphad_databases/LC-steels_validation/FE/README.md#magnetic-convention-of-the-installed-fits);
+their bundles, coefficients, phase hints, SER, and live files are unchanged.
 
 #### TODO: Investigate the magnetic model near the Curie peak
 
@@ -410,10 +407,10 @@ existing fits, dependencies, or phase definitions:
 - Fitted magnetic `p` is not transferred. Changing a shared phase hint for one
   element can affect other unary and alloy descriptions; decide on a tested,
   endmember-safe treatment before implementation.
-- Magnetic coefficient placement now matches installed pycalphad 0.11.2; the
-  native branch jumps and ground-state reference difference still require
-  explicit review as described above. Historical fits made with the old formula
-  are not automatically revalidated.
+- New magnetic fits use the corrected Xiong equation. Native export parity
+  requires an engine with the same correction. The branch boundaries and
+  ground-state reference difference still require explicit review. Historical
+  fits made with the previous formula are not automatically revalidated.
 - Native two-state Cp remains active above `T_melt`, whereas the Cp fitter
   replaces non-lattice/non-magnetic solid contributions there. A correction must
   also preserve the intended G/S boundary matching.
