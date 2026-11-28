@@ -71,6 +71,52 @@ def test_installed_diamond_uses_wagman_formation_enthalpy():
     assert diamond[3] == pytest.approx(6.1452554172539, abs=1e-10)
 
 
+def test_installed_carbon_liquid_uses_he_selleby_reference():
+    dbf = load_database("LC-steels-thermo.xml")
+    phase = dbf.phases["LIQUID"]
+    assert phase.sublattices == (1.,)
+    assert {v.Species("C"), v.Species("FE")} <= phase.constituents[0]
+    records = dbf.search(
+        (where("phase_name") == phase.name) & (where("constituent_array") == ((v.Species("C"),),))
+    )
+    assert {record["parameter_type"] for record in records} == {"G", "GD", "THETA"}
+    assert len(records) == 3 and all(record["parameter_order"] == 0 for record in records)
+
+    carbon = v.SiteFraction(phase.name, 0, "C")
+    model = Model(dbf, ["C"], phase.name)
+    graphite = Model(dbf, ["C"], "GRAPHITE_A9")
+    r = float(v.R)
+    for t in (1., 298.15, 1809., 4774., 6000., 9999.999):
+        # Table 4, differentiating the single Einstein mode and the
+        # temperature-dependent gap independently of the native implementation.
+        x = 608 / t
+        q = np.exp(-x)
+        d = -np.expm1(-x)
+        thermal_g = 3*r*t*np.log1p(-q)
+        thermal_h = 3*r*608*q/d
+        z = -(34523 - 24.6*t + 1.93765*t*np.log(t))/(r*t)
+        f = np.exp(-np.logaddexp(0., -z))
+        gap_h = 34523 - 1.93765*t
+        two_g = -r*t*np.logaddexp(0., z)
+        two_h = f*gap_h
+        constant = 88884 + 1.5*r*608
+        quadratic = 0.0004185*t*t
+        expected = (
+            constant + thermal_g - quadratic + two_g,
+            constant + thermal_h + quadratic + two_h,
+            (thermal_h - thermal_g + two_h - two_g)/t + 0.000837*t,
+            3*r*x*x*q/d**2 + 0.000837*t - 1.93765*f + f*(1-f)*gap_h**2/(r*t*t),
+        )
+        state = {carbon: 1., v.T: t, v.P: 101325.}
+        actual = [float(expr.subs(state)) for expr in (model.GM, model.HM, model.SM, model.CPM)]
+        np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-8)
+
+    graphite_carbon = v.SiteFraction("GRAPHITE_A9", 0, "C")
+    delta_g = model.GM.subs({carbon: 1.}) - graphite.GM.subs({graphite_carbon: 1.})
+    for t, sign in ((4795.04, 1), (4795.06, -1)):
+        assert sign*float(delta_g.subs({v.T: t, v.P: 101325.})) > 0
+
+
 def test_upsert_db_param_from_einstein_model():
     db_file = impresources.files("tests.test_database_files") / "test.tdb"
     dbf = Database(db_file)

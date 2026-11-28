@@ -1,5 +1,51 @@
 # Unary carbon assessment
 
+## Installed liquid reference
+
+[`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses the unchanged
+[He–Selleby (2022), Table 4](https://doi.org/10.1016/j.calphad.2022.102449)
+model for pure C on the existing one-site `LIQUID` sublattice of ratio 1.
+All quantities are per mole of C. The paper uses 1 bar; the comparison
+uses nominal 101325 Pa with no pressure correction. The published
++88,884 J/mol C term is retained and no additional enthalpy or entropy
+offset was applied. The Korobenko calorimetry is comparison-only.
+
+The `C-LIQUID` entry in LCRefState (revision `c4dda1b`) generates `GLIQC`,
+containing the published constant and quadratic term. The single Einstein oscillator
+(\(\theta=608\) K) and the two-state Gibbs difference are supplied only by
+native `THETA` and `GD`. No carbon magnetic parameters or Fe–C interaction
+parameters were added. Existing Fe, graphite, diamond, SER metadata,
+and the two input XML seeds are unchanged.
+
+Fresh LCRefState generation, scoped XML transfer, and the live XML reload
+were checked on 482 temperatures from 0.01 to 9999.999 K. The maximum Cp
+difference from the selected analytic model was \(1.20\times10^{-4}\)
+J/(mol C·K), due to pycalphad using \(R=8.3145\) rather than \(8.314472\)
+J/(mol·K). With the native gas constant used in the comparator only,
+G/H/S/Cp agreed to XML precision. The graphite–liquid crossing changes
+from 4795.084 to **4795.047 K** in the installed representation. This is
+a pairwise prediction, not a measured atmospheric-pressure melting point.
+All four Fe crossings are unchanged (1184, 1665, 1809, and 3133.345 K).
+No Fe–C mixing or alloy equilibria, carbon gas, or pressure dependence
+were validated.
+
+The tracked [liquid-he2022-installed-fit.tar.xz](liquid-he2022-installed-fit.tar.xz)
+contains the selected Cp/reference review, fixed Gibbs candidate, and
+implementation and installation evidence. `archive-index.json` lists
+the hashes of all 67 evidence files. The archive SHA-256 is
+`52333d3bccb6db3d941f9bd21a2606b6d3af5f2e84cd72b637cec4c93db1202a`.
+For replay instructions or to open the standalone Gibbs and implementation
+reports:
+
+```sh
+c=librecalphad_databases/LC-steels_validation/C
+archive="$c/liquid-he2022-installed-fit.tar.xz"
+scratch=$(mktemp -d)
+tar -xOJf "$archive" REPLAY.md
+tar -xOJf "$archive" liquid-he2022-gibbs-001/report.html > "$scratch/liquid-gibbs.html"
+tar -xOJf "$archive" liquid-he2022-implementation-001/report.html > "$scratch/liquid-implementation.html"
+```
+
 ## Installed graphite reference
 
 The approved 4000 K crossover is installed for pure `GRAPHITE_A9` in
