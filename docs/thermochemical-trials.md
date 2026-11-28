@@ -155,6 +155,14 @@ strict-JSON evidence tags or replaced with arbitrary cutoffs.
 
 ## Observation and correction definitions
 
+Before fitting, calibrating, or checking an assessment, verify that each source
+value used has a validated JSON record in `ESPEI-datasets`, even if it serves
+only as a comparison or fixes a model parameter. Cite the exact dataset files
+and their roles in the run provenance. Use clearly labeled, disabled records
+for evidence that the fitter cannot ingest; retaining a record does not make
+it a fitting target. Generated predictions and parity grids belong in the run
+bundle, not in `ESPEI-datasets`.
+
 The narrow reader selects active exact phase/component matches for CPM, GM, HM,
 SM, DH, and DS. Require one manual endmember configuration, exactly matching site
 ratios, one positive pressure, finite nonnegative T, a reference, and values of
