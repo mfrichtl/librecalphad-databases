@@ -1,7 +1,7 @@
 from librecalphad_databases.db_utils import load_database, upsert_db_param_from_models
 import importlib.resources as impresources
 import numpy as np
-from pycalphad import Database, Model, variables as v
+from pycalphad import Database, Model, calculate, variables as v
 import pytest
 import symengine as se
 from tinydb import where
@@ -10,6 +10,30 @@ from tinydb import where
 def test_load_lc_steels_thermo_xml():
     dbf = load_database("LC-steels-thermo.xml")
     assert {"BCC_A2", "FCC_A1", "LIQUID"} <= set(dbf.phases)
+
+
+def test_installed_monatomic_carbon_gas_reference():
+    dbf = load_database("LC-steels-thermo.xml")
+    gas = dbf.phases["GAS"]
+    carbon = ((v.Species("C"),),)
+    assert gas.sublattices == (1.,)
+    assert gas.constituents == (frozenset({v.Species("C"), v.Species("FE")}),)
+    assert gas.model_hints == {}
+    [record] = dbf.search((where("phase_name") == "GAS") & (where("constituent_array") == carbon))
+    assert record["parameter_type"] == "G" and record["parameter_order"] == 0
+    assert record["parameter"].free_symbols == {se.Symbol("GGASC")}
+    assert v.P not in dbf.symbols["GGASC"].free_symbols
+    [gap] = dbf.search((where("phase_name") == "GAS") & (where("parameter_type") == "GD"))
+    assert gap["constituent_array"] == ((v.Species("FE"),),)
+
+    def property_at_room_temperature(phase, output):
+        return calculate(dbf, ["C"], phase, T=298.15, P=101325., points=[[1.]],
+                         output=output)[output].item()
+
+    formation_h = property_at_room_temperature("GAS", "HM") - property_at_room_temperature("GRAPHITE_A9", "HM")
+    assert formation_h == pytest.approx(716855., abs=1e-8, rel=0.)
+    assert property_at_room_temperature("GAS", "SM") == pytest.approx(158.100, abs=1e-9, rel=0.)
+    assert property_at_room_temperature("GAS", "CPM") == pytest.approx(20.83865979, abs=1e-8, rel=0.)
 
 
 def test_installed_graphite_has_calibrated_reference_without_native_theta():

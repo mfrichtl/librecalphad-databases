@@ -1,5 +1,59 @@
 # Unary carbon assessment
 
+## Installed monatomic carbon GAS
+
+[`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) includes neutral
+monatomic C on the existing GAS site of ratio 1. Only the C constituent,
+`GGASC`, and one order-zero unary `G` record were added to the XML. The
+companion LCRefState registry (`8ca0b49`) adds only `C-GAS`. Fe GAS keeps
+its original native `GD`; C GAS has no native `GD` or `THETA`. The Fe,
+graphite, diamond and liquid-C descriptions, magnetic hints, SER, and both
+generation seeds are unchanged.
+
+**For GAS calculations with C and Fe enabled together, use the pycalphad
+missing-`GD` fix** verified at `981af50`. The archive includes a patch
+against upstream `03a1721` and replay instructions. An unpatched engine
+adds the spurious Fe two-state term \(-RT\ln 2\) to pure-C Gibbs energy
+when Fe is enabled at zero fraction. No database workaround was applied.
+
+The selected `cp-001` / `gibbs-001` pair uses six fixed C I levels from
+[Haris–Kramida (2017), Table 2](https://doi.org/10.3847/1538-4365/aa86ab).
+Only the affine offsets \(\Delta H=710318.9588537253\) J/mol C and
+\(\Delta S=139.8570963712277\) J/(mol C·K) were fitted. Their only anchors
+were [ATcT v1.228](https://atct.anl.gov/Thermochemical%20Data/version%201.228/species?species_number=21)
+graphite-to-atom formation enthalpy and [JANAF C-003](https://janaf.nist.gov/tables/C-003.html)
+absolute gas entropy at 298.15 K. The model uses the 1-bar entropy reference
+without pressure dependence; checks use nominal 101325 Pa and per-mole-C
+normalization. The thermochemical comparison covers 100–6000 K; the
+0–10000 K XML interval is not physical validation.
+
+Fresh LCRefState generation and live XML reload were checked via
+`pycalphad.calculate()` at 382 positive temperatures. Pure C GAS agrees
+with and without Fe enabled at zero fraction (maximum Gibbs difference
+\(5.83\times10^{-11}\) J/mol C). Comparing before and after with the
+same engine, the Fe crossings remain 1184, 1665, 1809, and 3133.345 K;
+this does not establish Xiong magnetic parity between engine versions.
+The graphite–atom crossing is **4610.855 K** at
+the 1-bar reference, or **4614.166 K** with an external ideal-gas
+correction to 1 atm. Neither is a graphite sublimation temperature because
+the calculation does not include cluster vapor. This installation does not
+assess Fe–C mixing or total vapor pressure.
+
+The tracked [carbon-gas-installed-fit.tar.xz](carbon-gas-installed-fit.tar.xz)
+contains the selected candidates, original endpoint reviews, validated
+source provenance, engine patch, and detached and live verification.
+`archive-index.json` lists 171 verified files. The archive SHA-256 is
+`76ead51b0e47058d8594675fd5736bf9f98febe57cdad0a428d8c5807dc9485f`.
+To read the replay instructions or extract the standalone report:
+
+```sh
+c=librecalphad_databases/LC-steels_validation/C
+archive="$c/carbon-gas-installed-fit.tar.xz"
+scratch=$(mktemp -d)
+tar -xOJf "$archive" REPLAY.md
+tar -xOJf "$archive" c-gas-installation/report.html > "$scratch/carbon-gas.html"
+```
+
 ## Installed liquid reference
 
 [`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses the unchanged

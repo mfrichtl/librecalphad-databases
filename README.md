@@ -18,6 +18,12 @@ from librecalphad_databases.db_utils import load_database
 db = load_database("LC-steels-thermo.xml")
 ```
 
+**LC-steels GAS with both Fe and C enabled needs pycalphad's missing-`GD`
+fix.** The installed-fit archive includes the patch and the verified base
+revision; see the [carbon GAS assessment](librecalphad_databases/LC-steels_validation/C/README.md#installed-monatomic-carbon-gas).
+An unpatched engine gives spurious Gibbs energy and entropy at the pure-C
+endpoint of that mixed-component calculation.
+
 This replaces `libreCalphad.databases.db_utils.load_database`. Other former
 `libreCalphad.databases.*` modules likewise moved to `librecalphad_databases.*`,
 as did the database-specific unary trial/baseline/implementation modules under
