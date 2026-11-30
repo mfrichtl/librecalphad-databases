@@ -314,6 +314,31 @@ Open `fe-gas/implementation-report-001/report.html` for the original
 standalone fit and export review; the before/after bytes and live verification
 are in `fe-gas/installation-001/`. The old combined `FE-fit-gas.py` was not used.
 
+### Planned reassessment: remove native two-state from GAS
+
+For the next Fe GAS reassessment, use **no native two-state `GD` on any
+GAS endmember**. Under the pycalphad maintainers' all-or-none convention,
+keeping Fe's `GD` would require applying the model to every GAS endmember.
+The current Fe term is an effective fit, not a physical pair of atomic
+states. Do not add placeholder `GD` records to other species to satisfy
+the convention.
+
+Instead, represent the neutral Fe electronic levels in the base
+`GGASFE` Gibbs energy used by the GAS Fe `G` record, alongside the
+monatomic translational term. Use a partition sum of verified
+[Fe I level energies](https://physics.nist.gov/PhysRefData/Handbook/Tables/irontable5.htm)
+with degeneracies \(2J+1\) from the tabulated \(J\), validated source
+records in `ESPEI-datasets`, and explicit ground-state and entropy
+reference conventions. Replace the fitted `GD` and
+empirical electronic polynomial rather than adding the level contribution
+on top of them. Review the replacement in a detached trial: check
+G/H/S/Cp, liquid–gas equilibrium and vaporization enthalpy, and mixed
+GAS evaluation with C while keeping the C endmember unchanged.
+
+This is a future model decision, not an installation step. Keep the
+installed Fe GAS description and the tested engine unchanged for the
+current Fe–C assessment.
+
 ## Read-only export audit driver
 
 `audit_export.py` remains the FE-specific wrapper for the reusable audit runner.
