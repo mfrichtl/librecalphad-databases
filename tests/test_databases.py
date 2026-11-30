@@ -23,8 +23,6 @@ def test_installed_monatomic_carbon_gas_reference():
     assert record["parameter_type"] == "G" and record["parameter_order"] == 0
     assert record["parameter"].free_symbols == {se.Symbol("GGASC")}
     assert v.P not in dbf.symbols["GGASC"].free_symbols
-    [gap] = dbf.search((where("phase_name") == "GAS") & (where("parameter_type") == "GD"))
-    assert gap["constituent_array"] == ((v.Species("FE"),),)
 
     def property_at_room_temperature(phase, output):
         return calculate(dbf, ["C"], phase, T=298.15, P=101325., points=[[1.]],
@@ -34,6 +32,43 @@ def test_installed_monatomic_carbon_gas_reference():
     assert formation_h == pytest.approx(716855., abs=1e-8, rel=0.)
     assert property_at_room_temperature("GAS", "SM") == pytest.approx(158.100, abs=1e-9, rel=0.)
     assert property_at_room_temperature("GAS", "CPM") == pytest.approx(20.83865979, abs=1e-8, rel=0.)
+
+
+def test_installed_neutral_iron_gas_reference():
+    dbf = load_database("LC-steels-thermo.xml")
+    gas_query = where("phase_name") == "GAS"
+    assert not dbf.search(gas_query & (where("parameter_type") == "GD"))
+    [record] = dbf.search(gas_query & (where("constituent_array") == ((v.Species("FE"),),)))
+    assert record["parameter_type"] == "G" and record["parameter_order"] == 0
+    assert record["parameter"].free_symbols == {se.Symbol("GGASFE")}
+    assert v.P not in dbf.symbols["GGASFE"].free_symbols
+
+    boil, high = 3133.345, 6000.
+
+    def property_at(components, phase, temperatures, points, output):
+        return calculate(dbf, components, phase, T=temperatures, P=101325., points=points,
+                         output=output)[output].values.ravel()
+
+    for output, expected in (("GM", 0.), ("HM", 349585.)):
+        gas = property_at(["FE"], "GAS", [boil], [[1.]], output)
+        liquid = property_at(["FE"], "LIQUID", [boil], [[1.]], output)
+        np.testing.assert_allclose(gas - liquid, [expected], atol=1e-6, rtol=0)
+    [cp] = property_at(["FE"], "GAS", [high], [[1.]], "CPM")
+    assert cp == pytest.approx(38.21695346580427, abs=1e-8, rel=0.)
+
+    # The same two neutral references should give ideal mixing, including
+    # the C endpoint that used to pick up a spurious Fe two-state term.
+    r = float(v.R)
+    carbon = property_at(["C"], "GAS", [high], [[1.]], "GM").item()
+    iron = property_at(["FE"], "GAS", [high], [[1.]], "GM").item()
+    model = Model(dbf, ["C", "FE"], "GAS")
+    carbon_index = [y.species.name for y in model.site_fractions].index("C")
+    carbon_end = [0., 0.]
+    carbon_end[carbon_index] = 1.
+    [mixed_end] = property_at(["C", "FE"], "GAS", [high], [carbon_end], "GM")
+    [mixed_half] = property_at(["C", "FE"], "GAS", [high], [[.5, .5]], "GM")
+    assert mixed_end == pytest.approx(carbon, abs=1e-6, rel=0.)
+    assert mixed_half == pytest.approx(.5*(carbon + iron) - r*high*np.log(2), abs=1e-6, rel=0.)
 
 
 def test_installed_graphite_has_calibrated_reference_without_native_theta():

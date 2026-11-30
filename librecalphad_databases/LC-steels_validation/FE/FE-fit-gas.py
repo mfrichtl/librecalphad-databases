@@ -295,6 +295,9 @@ def review_report(out, rows, installed, exported, grid, block, r, offsets, metri
     metrics["JANAF_Fe008_positive_temperature_comparisons"] = comparisons
     plot = out / "gas-properties.png"
     fig.savefig(plot, dpi=150)
+    old_g, old_gd = old_eq
+    installed_formula = ("G = GGASFE(T) − RT ln[1+exp(−GD(T)/(RT))]."
+                         if old_gd else "G = GGASFE(T); no GAS GD.")
     equations = cp_equations(block, r, inventory) + f"""
 
 Candidate baseline and exported reference:
@@ -314,11 +317,12 @@ Only H₀ and S₀ were calibrated; Cp is unaffected. {REFERENCE}
 
 Mixed GAS check: Gm = Σ_i x_i G_i + RTΣ_i x_i ln(x_i), i = C, Fe.
 Hm and Cp are mole-fraction averages, Sm = Σ_i x_i S_i − RΣ_i x_i ln(x_i).
-Installed comparator: G = GGASFE(T) − RT ln[1+exp(−GD(T)/(RT))].
+Installed comparator: {installed_formula}
 G-based properties use S = −dG/dT, H = G + TS, Cp = −T d²G/dT².
-Installed GGASFE: {old_eq[0]}
-Installed GD: {old_eq[1]}
+Installed GGASFE: {old_g}
 """
+    if old_gd:
+        equations += f"Installed GD: {old_gd}\n"
     if fixed_curves:
         fixed = metrics["inventory_sensitivity"]
         equations += f"""

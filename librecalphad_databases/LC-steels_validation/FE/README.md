@@ -279,14 +279,51 @@ validated. The receipt and before/after copies are archived under
 
 ## Gas Fe assessment
 
-The gas archive includes `fe-gas/index.md`, which lists the reports and replay
-commands. The installed
-pair is `cp-002` / `gibbs-002`. It uses all 31 active Hultgren1973 atomic Fe
+### Installed neutral Fe I partition sum
+
+The selected pair is `fe-gas/cp-004` and `fe-gas/gibbs-002`
+(846 levels from [Nave et al. (1994), Table 1](https://doi.org/10.1086/192079)).
+The live [`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses the
+neutral Fe electronic partition sum in `GGASFE` and has no native `GD`
+on GAS. The companion LCRefState registry carries the same fixed
+partition and affine offsets under `FE-GAS`. Carbon GAS, condensed
+endmembers, phase definitions and hints, SER, and the generation seed
+are unchanged.
+
+The Gibbs calibration fixes \(H_0=409357.2345795241\) J/mol Fe and
+\(S_0=159.35813337964555\) J/(mol Fe·K) using the installed Fe liquid
+and the two evaluated [JANAF Fe-003](https://janaf.nist.gov/tables/Fe-003.html)
+coexistence anchors. The installed model reproduces 3133.345 K and
+349.585 kJ/mol Fe at the fixed review pressure of 101325 Pa, using the
+1-bar anchors without pressure conversion. No pressure term or adjustable
+Cp parameter is used. Cp RMSE is 0.00965 J/(mol Fe·K) against Hultgren at
+298.15–3200 K. At 6000 K the model gives 38.217 J/(mol Fe·K) versus
+39.853 in JANAF.
+
+The tracked [Nave Fe GAS archive](fe-gas-nave-installed-fit.tar.xz) contains:
+
+- `fe-gas/cp-004/`: fixed-level Cp review and Handbook comparison.
+- `fe-gas/gibbs-002/`: affine calibration, replay, and reviewed XML and registry.
+- `fe-gas/level-review-001/`: Peterson–Kurucz sensitivity supporting the
+  decision to keep the selected Nave inventory unchanged.
+- `fe-gas/installation-002/`: receipt, before/after copies, and live checks.
+
+Open `report.html` in each review directory after extraction. The live
+checks cover G/H/S/Cp at 664 temperatures, ideal mixing, and both pure
+endpoints, including with unpatched pycalphad 0.12.0. They do not validate
+real alloy vapor.
+
+### Previous empirical Fe GAS model
+
+The tracked [previous gas archive](fe-gas-installed-fit.tar.xz)
+includes the original `fe-gas/index.md`, reports, and replay commands.
+The former pair was `cp-002` / `gibbs-002` within that archive. It used all
+31 active Hultgren1973 atomic Fe
 GAS Cp rows at 298.15–3200 K, per mole of Fe atoms, with no synthetic
 targets or magnetism. The fixed monatomic \(5R/2\) translational baseline
 plus fitted polynomial and native two-state terms gives 0.117 J/(mol Fe·K)
 in-sample RMSE, versus 0.688 for the superseded Einstein trial. The
-installed model overshoots comparison-only JANAF Cp at 6000 K by
+former model overshot comparison-only JANAF Cp at 6000 K by
 5.86 J/(mol Fe·K). The superseded trial and incomplete attempts were removed;
 the installed review still records the comparison.
 
@@ -304,9 +341,9 @@ lowest in Gibbs energy just below the target, and GAS is lowest just above.
 BCC, FCC, LIQUID and their earlier crossings are unchanged. This is a
 fixed-pressure fit, not a pressure-dependent boiling model.
 
-`LC-steels-thermo.xml` installs `GGASFE` and the order-zero GAS Fe `G` and
-`GD` records, without the obsolete GAS Fe `THETA`. The companion registry
-adds only `FE-GAS`; the two-state term remains solely in native `GD`.
+The former XML carried the order-zero GAS Fe `G` and native `GD`, without
+the obsolete GAS Fe `THETA`. The archive's companion registry added
+only `FE-GAS`, with the two-state term supplied solely by native `GD`.
 Fresh ESPEI verification reproduced 3133.345 K and 349.585 kJ/mol Fe,
 and BCC, FCC, and LIQUID G/H/S/Cp were unchanged on 1,199 temperatures.
 The seed XML, phase hints, and SER metadata were not changed.
@@ -314,15 +351,14 @@ Open `fe-gas/implementation-report-001/report.html` for the original
 standalone fit and export review; the before/after bytes and live verification
 are in `fe-gas/installation-001/`. The old combined `FE-fit-gas.py` was not used.
 
-### Detached reassessment: neutral Fe I partition sum
+### Partition-sum model and replay
 
 The ideal monatomic translational term gives \(5R/2\) at fixed pressure:
 \(3R/2\) from the three translational degrees of freedom and \(R\) from
 the ideal-gas \(PV\) contribution. An atom has no molecular rotation or
 vibration. Instead, thermally populated electronic levels supply the
-temperature-dependent part. Use all 148 neutral levels in the
-[NIST Fe I Handbook table](https://physics.nist.gov/PhysRefData/Handbook/Tables/irontable5.htm),
-including the split ground multiplet, with degeneracies \(g_i=2J_i+1\).
+temperature-dependent part. Both inventories include the split ground
+multiplet, with degeneracies \(g_i=2J_i+1\).
 Set \(\theta_i=100hc\tilde\nu_i/k_{\rm B}\) in K for tabulated
 \(\tilde\nu_i\) in cm\(^{-1}\), measured relative to the \(J=4\) ground
 level. Retain its degeneracy of nine in the unnormalized sum
@@ -350,29 +386,42 @@ The detached full XML removes every GAS `GD` and introduces no
 placeholder records. The new electronic contribution replaces both the
 prior empirical polynomial and the native two-state term. The C GAS
 endmember, condensed phases, SER, and installed database and registry
-remain unchanged. The mixed C–Fe GAS check is a numerical model check,
-not alloy vapor validation.
+are preserved by the detached driver. This driver writes only to its new
+output directory.
 
-Run [FE-fit-gas.py](FE-fit-gas.py) with explicit sources and a fresh output
-directory (e.g. `FE/fe-gas/cp-003`):
+From the database repository root, extract the archive into a fresh directory.
+Run [FE-fit-gas.py](FE-fit-gas.py) with the archived source records and
+pre-installation database and registry to reproduce the comparison against
+the empirical Fe GAS model. The archived Gibbs replay checks that pycalphad
+matches the recorded build, `0.12.0+twostate.981af50`:
 
 ```sh
-python librecalphad_databases/LC-steels_validation/FE/FE-fit-gas.py \
-  --datasets ../ESPEI-datasets \
-  --database librecalphad_databases/LC-steels-thermo.xml \
-  --unary-seed librecalphad_databases/LC-steels-GHSER-input.xml \
-  --refstates ../librecalphad-refstates \
-  --output-dir librecalphad_databases/LC-steels_validation/FE/fe-gas/cp-003
+fe=librecalphad_databases/LC-steels_validation/FE
+replay_dir=$(mktemp -d)
+tar -xJf "$fe/fe-gas-nave-installed-fit.tar.xz" -C "$replay_dir"
+inputs="$replay_dir/fe-gas/cp-004/inputs"
+python "$fe/FE-fit-gas.py" \
+  --datasets "$inputs" \
+  --database "$inputs/installed.xml" \
+  --unary-seed "$inputs/unary-seed-source.xml" \
+  --refstates "$inputs" \
+  --level-inventory nave \
+  --output-dir "$replay_dir/nave-replay"
+
+python "$replay_dir/fe-gas/gibbs-002/run.py" \
+  --cp-bundle "$replay_dir/fe-gas/cp-004" \
+  --output-dir "$replay_dir/gibbs-replay"
 ```
 
-Create the `fe-gas` parent if necessary. Source JSON, registry/plugin and
-XML inputs are snapshotted with hashes. Open the run's `report.html` for
-the Cp and reference-state checks; `candidate/` retains the all-fixed
-Cp diagnostics. A generated XML or registry copy is a review artifact.
+Source JSON, registry/plugin and XML inputs are snapshotted with hashes.
+Open the run's `report.html` for the Cp and reference-state checks;
+`candidate/` retains the all-fixed Cp diagnostics. A generated XML or
+registry copy is a review artifact.
 
-For the inventory sensitivity, add `--level-inventory nave` and select a new
-output directory (e.g. `FE/fe-gas/cp-004`). The default `handbook` reproduces
-the source selection above. The full Nave Table 1 contains 846 neutral levels,
+The `nave` selection compares both inventories and exports the 846-level
+candidate. The default `handbook` selects the 148 neutral levels in the
+[NIST Fe I Handbook table](https://physics.nist.gov/PhysRefData/Handbook/Tables/irontable5.htm),
+previously assessed in `cp-003`. The full Nave Table 1 contains 846 neutral levels,
 including the 148 Handbook states, and is used as a separate edition. Preserve
 the \(J=4\) ground zero and add the statistical weights of distinct levels at
 exactly equal tabulated energies, giving 843 energy coordinates. The extra

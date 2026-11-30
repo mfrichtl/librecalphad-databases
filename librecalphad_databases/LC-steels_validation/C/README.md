@@ -5,16 +5,17 @@
 [`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) includes neutral
 monatomic C on the existing GAS site of ratio 1. Only the C constituent,
 `GGASC`, and one order-zero unary `G` record were added to the XML. The
-companion LCRefState registry (`8ca0b49`) adds only `C-GAS`. Fe GAS keeps
-its original native `GD`; C GAS has no native `GD` or `THETA`. The Fe,
-graphite, diamond and liquid-C descriptions, magnetic hints, SER, and both
-generation seeds are unchanged.
+companion LCRefState registry (`8ca0b49`) adds only `C-GAS`. C GAS has no
+native `GD` or `THETA`. The later [Fe GAS installation](../FE/README.md#installed-neutral-fe-i-partition-sum)
+removes the native Fe GAS `GD` and preserves the carbon endmember.
 
-**For GAS calculations with C and Fe enabled together, use the pycalphad
-missing-`GD` fix** verified at `981af50`. The archive includes a patch
-against upstream `03a1721` and replay instructions. An unpatched engine
-adds the spurious Fe two-state term \(-RT\ln 2\) to pure-C Gibbs energy
-when Fe is enabled at zero fraction. No database workaround was applied.
+For **historical replay** of the carbon installation with Fe's previous
+native `GD`, the archive includes the pycalphad missing-`GD` fix verified
+at `981af50`, a patch against upstream `03a1721`, and replay instructions.
+With that historical database, an unpatched engine adds the spurious Fe
+two-state term \(-RT\ln 2\) to pure-C Gibbs energy when Fe is enabled at
+zero fraction. The current GAS phase has no native `GD` and does not
+require the fix for that calculation.
 
 The selected `cp-001` / `gibbs-001` pair uses six fixed C I levels from
 [Haris–Kramida (2017), Table 2](https://doi.org/10.3847/1538-4365/aa86ab).

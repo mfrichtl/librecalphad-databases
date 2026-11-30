@@ -73,6 +73,9 @@ def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, 
     model = {"monatomic_partition": block, "offset": {"HM": [410000.], "SM": [149.]}}
     expr = create_espei_custom_refstate_stable(model)
     original_symbol = source.symbols["GGASFE"]
+    # Supply the historical native-GD layout explicitly; the live database
+    # already uses the neutral partition sum.
+    source.add_parameter("GD", "GAS", [["FE"]], 0, 7200.)
     installed_gaps = source.search(gas.gas_gd())
     assert installed_gaps
     # Add a wildcard GAS gap in an isolated fixture to exercise phase-wide removal.
