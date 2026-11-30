@@ -314,30 +314,61 @@ Open `fe-gas/implementation-report-001/report.html` for the original
 standalone fit and export review; the before/after bytes and live verification
 are in `fe-gas/installation-001/`. The old combined `FE-fit-gas.py` was not used.
 
-### Planned reassessment: remove native two-state from GAS
+### Detached reassessment: neutral Fe I partition sum
 
-For the next Fe GAS reassessment, use **no native two-state `GD` on any
-GAS endmember**. Under the pycalphad maintainers' all-or-none convention,
-keeping Fe's `GD` would require applying the model to every GAS endmember.
-The current Fe term is an effective fit, not a physical pair of atomic
-states. Do not add placeholder `GD` records to other species to satisfy
-the convention.
+The ideal monatomic translational term gives \(5R/2\) at fixed pressure:
+\(3R/2\) from the three translational degrees of freedom and \(R\) from
+the ideal-gas \(PV\) contribution. An atom has no molecular rotation or
+vibration. Instead, thermally populated electronic levels supply the
+temperature-dependent part. Use all 148 neutral levels in the
+[NIST Fe I Handbook table](https://physics.nist.gov/PhysRefData/Handbook/Tables/irontable5.htm),
+including the split ground multiplet, with degeneracies \(g_i=2J_i+1\).
+Set \(\theta_i=100hc\tilde\nu_i/k_{\rm B}\) in K for tabulated
+\(\tilde\nu_i\) in cm\(^{-1}\), measured relative to the \(J=4\) ground
+level. Retain its degeneracy of nine in the unnormalized sum
+\(Z=\sum_i g_i e^{-\theta_i/T}\). Thus
+\(C_p=5R/2+R(\langle\theta^2\rangle-\langle\theta\rangle^2)/T^2\),
+with the Boltzmann average using \(g_i e^{-\theta_i/T}/Z\).
+There are no adjustable Cp coefficients. Evaluate against the 31
+Hultgren rows (298.15–3200 K) and compare with positive-temperature JANAF
+rows through 6000 K. The finite neutral-level list is a truncation;
+the ideal atomic model omits ions, molecular vapor and nonideality.
 
-Instead, represent the neutral Fe electronic levels in the base
-`GGASFE` Gibbs energy used by the GAS Fe `G` record, alongside the
-monatomic translational term. Use a partition sum of verified
-[Fe I level energies](https://physics.nist.gov/PhysRefData/Handbook/Tables/irontable5.htm)
-with degeneracies \(2J+1\) from the tabulated \(J\), validated source
-records in `ESPEI-datasets`, and explicit ground-state and entropy
-reference conventions. Replace the fitted `GD` and
-empirical electronic polynomial rather than adding the level contribution
-on top of them. Review the replacement in a detached trial: check
-G/H/S/Cp, liquid–gas equilibrium and vaporization enthalpy, and mixed
-GAS evaluation with C while keeping the C endmember unchanged.
+Use the companion reference-state builder to put
+\(G=H_0-TS_0+(5R/2)T[1-\ln(T/T_{\rm ref})]-RT\ln Z\)
+in `GGASFE` with \(T_{\rm ref}=298.15\) K and the pycalphad gas
+constant. The mathematical baseline sets \(H_0=S_0=0\); only those
+offsets are calibrated against the installed Fe liquid using the same
+3133.345 K and 349.585 kJ/mol Fe JANAF targets as the installed
+assessment. Keep the 1-bar source and fixed 101325 Pa evaluation
+conventions explicit; no pressure conversion or pressure term is added.
+The XML window remains the builder's \([0,10000)\) K; evaluate at
+positive temperatures only and treat temperatures beyond 6000 K as
+outside this review.
 
-This is a future model decision, not an installation step. Keep the
-installed Fe GAS description and the tested engine unchanged for the
-current Fe–C assessment.
+The detached full XML removes every GAS `GD` and introduces no
+placeholder records. The new electronic contribution replaces both the
+prior empirical polynomial and the native two-state term. The C GAS
+endmember, condensed phases, SER, and installed database and registry
+remain unchanged. The mixed C–Fe GAS check is a numerical model check,
+not alloy vapor validation.
+
+Run [FE-fit-gas.py](FE-fit-gas.py) with explicit sources and a fresh output
+directory (e.g. `FE/fe-gas/cp-003`):
+
+```sh
+python librecalphad_databases/LC-steels_validation/FE/FE-fit-gas.py \
+  --datasets ../ESPEI-datasets \
+  --database librecalphad_databases/LC-steels-thermo.xml \
+  --unary-seed librecalphad_databases/LC-steels-GHSER-input.xml \
+  --refstates ../librecalphad-refstates \
+  --output-dir librecalphad_databases/LC-steels_validation/FE/fe-gas/cp-003
+```
+
+Create the `fe-gas` parent if necessary. Source JSON, registry/plugin and
+XML inputs are snapshotted with hashes. Open the run's `report.html` for
+the Cp and reference-state checks; `candidate/` retains the all-fixed
+Cp diagnostics. A generated XML or registry copy is a review artifact.
 
 ## Read-only export audit driver
 
