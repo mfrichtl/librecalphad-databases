@@ -26,7 +26,7 @@ with open("../../run_param_gen.yaml", "r") as f:
     dataset_folder = yaml.safe_load(f)["system"]["datasets"]
 datasets = load_datasets(recursive_glob(dataset_folder))
 query = datasets.search(
-    Query().components == ["C", "FE", "VA"] and Query().output == "ACR_C"
+    (Query().components == ["C", "FE", "VA"]) & (Query().output == "ACR_C")
 )
 
 for data in query:
