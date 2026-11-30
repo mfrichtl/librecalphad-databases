@@ -370,6 +370,24 @@ XML inputs are snapshotted with hashes. Open the run's `report.html` for
 the Cp and reference-state checks; `candidate/` retains the all-fixed
 Cp diagnostics. A generated XML or registry copy is a review artifact.
 
+For the inventory sensitivity, add `--level-inventory nave` and select a new
+output directory (e.g. `FE/fe-gas/cp-004`). The default `handbook` reproduces
+the source selection above. The full Nave Table 1 contains 846 neutral levels,
+including the 148 Handbook states, and is used as a separate edition. Preserve
+the \(J=4\) ground zero and add the statistical weights of distinct levels at
+exactly equal tabulated energies, giving 843 energy coordinates. The extra
+levels extend the same electronic contribution; they require no new Cp term
+or adjustable parameters. The Fe II limit is outside the neutral sum.
+
+Compare both inventories with the same Handbook-based affine offsets before
+re-anchoring only the selected inventory. Assess truncation on the same 31
+Hultgren rows and the positive-temperature JANAF comparisons (report Cp
+separately above 3200 K). These are evaluated references; JANAF's linked
+enthalpy, entropy and Gibbs-function columns are not independent targets.
+NIST ASD preserves largely the same levels on an updated calibration and
+does not add a separate set of states. Use the full selected sum for detached
+export while it is practical to evaluate directly.
+
 ## Read-only export audit driver
 
 `audit_export.py` remains the FE-specific wrapper for the reusable audit runner.

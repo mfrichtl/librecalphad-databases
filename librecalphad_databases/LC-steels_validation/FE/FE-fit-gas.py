@@ -12,8 +12,11 @@ from pathlib import Path
 
 GAS = Path("datasets/1-unary/Fe/non-equilibrium-thermochemical/GAS")
 TRANSITION = Path("datasets/1-unary/Fe/equilibrium-thermochemical")
+LEVEL_INVENTORIES = {
+    "handbook": (GAS / "LEVELS/FE-LEVEL_WAVENUMBER-GAS-NISTHandbook-FeI.json", 148, "NIST Handbook"),
+    "nave": (GAS / "LEVELS/FE-LEVEL_WAVENUMBER-GAS-Nave1994-FeI.json", 846, "Nave et al. (1994)"),
+}
 SOURCES = {
-    "levels": GAS / "LEVELS/FE-LEVEL_WAVENUMBER-GAS-NISTHandbook-FeI.json",
     "Hultgren": GAS / "CPM/FE-CPM-GAS-Hultgren1973.json",
     **{prop: GAS / prop / f"FE-{prop}-GAS-JANAF-Fe008.json"
        for prop in ("CPM", "SM", "DH", "GM_H298_OVER_T")},
@@ -69,19 +72,44 @@ def partition_properties(t, block, r, h0=0., s0=0.):
     return np.column_stack((h - t*s, h, s, r * (2.5 + variance)))
 
 
-def load_inputs(dataset_repo):
+def level_block(wave, j, temperature_indices, expected_count):
     import numpy as np
-    from espei.datasets import check_dataset
     from scipy.constants import c, h, k
 
+    if (len(wave) != expected_count or len(j) != expected_count
+            or np.any(temperature_indices != 0) or not np.all(np.isfinite(wave) & (wave >= 0))
+            or any(type(value) is not int or value < 0 for value in j)
+            or len(set(zip(wave, j))) != expected_count
+            or [value for w, value in zip(wave, j) if w == 0] != [4]):
+        raise ValueError("Expected distinct (wavenumber, J) levels and one J=4 ground zero.")
+
+    degeneracy = Counter()
+    for wavenumber, angular_momentum in zip(wave, j):
+        degeneracy[wavenumber] += 2*angular_momentum + 1
+    energies = sorted(degeneracy)
+    return {
+        "theta_K": [float(w) * (100*h*c/k) for w in energies],
+        "degeneracy": [degeneracy[w] for w in energies],
+        "T_ref_K": TREF,
+    }
+
+
+def load_inputs(dataset_repo, level_inventory="handbook"):
+    import numpy as np
+    from espei.datasets import check_dataset
+
+    selections = ("handbook",) if level_inventory == "handbook" else ("handbook", level_inventory)
+    sources = {**SOURCES, **{name: LEVEL_INVENTORIES[name][0] for name in selections}}
     records, rows, inventory = {}, {}, {}
-    for label, path in SOURCES.items():
+    for label, path in sources.items():
         raw = (dataset_repo / path).read_bytes()
         data = json.loads(raw)
         check_dataset(data)
         interphase = label.endswith("_VAP")
-        pressure = PRESSURE if label in ("levels", "Hultgren") else 100000.
-        expected_output = {"levels": "LEVEL_WAVENUMBER", "Hultgren": "CPM"}.get(label, label)
+        pressure = PRESSURE if label in selections or label == "Hultgren" else 100000.
+        expected_output = "LEVEL_WAVENUMBER" if label in selections else (
+            "CPM" if label == "Hultgren" else label
+        )
         if (data["components"] != ["FE"] or data["output"] != expected_output
                 or data.get("disabled", False) is not (label != "Hultgren")
                 or data["phases"] != (["LIQUID", "GAS"] if interphase else ["GAS"])
@@ -98,19 +126,11 @@ def load_inputs(dataset_repo):
             raise ValueError(f"Unaligned or invalid source rows: {path}")
         records[label], rows[label] = data, (t, y.ravel())
         inventory[path.as_posix()] = sha256(raw).hexdigest()
-    t, wave = rows["levels"]
-    j = records["levels"]["J"]
-    order = np.argsort(wave)
-    if (len(wave) != 148 or len(j) != len(wave) or np.any(t != 0)
-            or wave[order[0]] != 0 or np.any(np.diff(wave[order]) <= 0)
-            or j[order[0]] != 4 or any(type(value) is not int or value < 0 for value in j)):
-        raise ValueError("Expected the unique, ground-referenced NIST Fe I Handbook levels.")
-    block = {
-        "theta_K": (wave[order] * (100*h*c/k)).tolist(),
-        "degeneracy": [2*j[i] + 1 for i in order],
-        "T_ref_K": TREF,
-    }
-    return records, rows, inventory, block
+    blocks = {}
+    for name in selections:
+        t, wave = rows[name]
+        blocks[name] = level_block(wave, records[name]["J"], t, LEVEL_INVENTORIES[name][1])
+    return records, rows, inventory, blocks
 
 
 def gas_gd():
@@ -183,11 +203,14 @@ def check_mixed_gas(db, temperatures, fe, carbon, r):
     return dict(zip(PROPERTIES, maximum.tolist()))
 
 
-def cp_equations(block, r):
+def cp_equations(block, r, inventory):
+    _, count, label = LEVEL_INVENTORIES[inventory]
     return (
         f"R = {r:.15g} J/(mol Fe·K); ideal neutral monatomic Fe, T in K.\n"
-        f"Z(T) = Σ_i g_i exp(−θ_i/T), i = 1…{len(block['theta_K'])} (NIST Fe I).\n"
+        f"Z(T) = Σ_i g_i exp(−θ_i/T), i = 1…{len(block['theta_K'])} "
+        f"energy coordinates ({count} neutral Fe I levels, {label}).\n"
         "g_i = 2J_i + 1; θ_i = 100hcṽ_i/k_B in K, with ṽ_i in cm⁻¹.\n"
+        "At exactly equal source wavenumbers, g_i is the sum of the levels' weights.\n"
         "The zero-energy level has g = 9; p_i = g_i exp(−θ_i/T)/Z.\n"
         "Cp(T) = 5R/2 + R[Σ_i p_i θ_i² − (Σ_i p_i θ_i)²]/T², in J/(mol Fe·K).\n"
         "One positive-temperature branch. Hultgren evaluation: 298.15–3200 K; "
@@ -225,7 +248,8 @@ def write_json(path, data):
         stream.write(json.dumps(data, indent=2, allow_nan=False) + "\n")
 
 
-def review_report(out, rows, installed, exported, grid, block, r, offsets, metrics, old_eq):
+def review_report(out, rows, installed, exported, grid, block, r, offsets, metrics, old_eq,
+                  inventory, fixed_curves):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
     import numpy as np
@@ -242,16 +266,15 @@ def review_report(out, rows, installed, exported, grid, block, r, offsets, metri
     fig = Figure(figsize=(11, 8), layout="constrained")
     FigureCanvasAgg(fig)
     axes = fig.subplots(2, 2).ravel()
-    curves = [
-        (label, comparable(grid, props, props[np.searchsorted(grid, TREF), 1]))
-        for label, props in (("Installed", installed), ("Detached XML", exported))
-    ]
+    curves = {"Installed": installed, **fixed_curves, "Detached XML": exported}
+    curves = [(label, comparable(grid, props, props[np.searchsorted(grid, TREF), 1]))
+              for label, props in curves.items()]
     t_h, y_h = rows["Hultgren"]
     axes[0].scatter(t_h, y_h, s=12, label="Hultgren")
     comparisons = {}
     with (out / "janaf-comparisons.csv").open("x", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["property", "T_K", "JANAF_Fe008", "installed", "candidate_XML"])
+        writer.writerow(["property", "T_K", "JANAF_Fe008", "installed", *fixed_curves, "candidate_XML"])
         for i, (ax, key, name) in enumerate(zip(axes, comparison_keys, names)):
             for label, series in curves:
                 ax.plot(grid, series[i], label=label)
@@ -272,7 +295,7 @@ def review_report(out, rows, installed, exported, grid, block, r, offsets, metri
     metrics["JANAF_Fe008_positive_temperature_comparisons"] = comparisons
     plot = out / "gas-properties.png"
     fig.savefig(plot, dpi=150)
-    equations = cp_equations(block, r) + f"""
+    equations = cp_equations(block, r, inventory) + f"""
 
 Candidate baseline and exported reference:
 G(T) = H₀ − TS₀ + (5R/2)T[1−ln(T/Tref)] − RT ln Z.
@@ -280,7 +303,7 @@ H(T) = H₀ + (5R/2)T + R〈θ〉.
 S(T) = S₀ + (5R/2)ln(T/Tref) + R[ln Z + 〈θ〉/T].
 Tref = {TREF} K. G, H and H₀ in J/mol Fe; S and S₀ in J/(mol Fe·K).
 Zero-offset mathematical baseline: H₀ = S₀ = 0.
-Detached XML: H₀ = {h0:.12g}, S₀ = {s0:.12g}.
+Detached XML: H₀ = {h0:.17g}, S₀ = {s0:.17g}.
 The comparison uses actual XML export: exp is encoded as a power with a serialized
 numeric base and rounded coefficients. XML window: [0,10000) K, only T > 0 modeled.
 
@@ -295,6 +318,16 @@ Installed comparator: G = GGASFE(T) − RT ln[1+exp(−GD(T)/(RT))].
 G-based properties use S = −dG/dT, H = G + TS, Cp = −T d²G/dT².
 Installed GGASFE: {old_eq[0]}
 Installed GD: {old_eq[1]}
+"""
+    if fixed_curves:
+        fixed = metrics["inventory_sensitivity"]
+        equations += f"""
+Inventory sensitivity (before re-anchoring Nave): the Handbook uses the same equations
+with 148 energy coordinates from its own edition. Both fixed-offset curves use the
+original Handbook calibration from the same liquid and JANAF anchors:
+H₀ = {fixed['shared_H0_J_per_mol_Fe']:.17g}, S₀ = {fixed['shared_S0_J_per_mol_Fe_K']:.17g}.
+Neither inventory uses fitted electronic parameters. JANAF agreement is descriptive;
+compare S, H − H(298.15 K) and −[G − H(298.15 K)]/T using each curve's own H(298.15 K).
 """
     image = b64encode(plot.read_bytes()).decode("ascii")
     cp_stats = metrics["Hultgren_298.15_to_3200_K_Cp_RMSE"]
@@ -327,6 +360,38 @@ def rmse(values):
     return float(np.sqrt(np.mean(values**2)))
 
 
+def compare_inventories(out, rows, grid, blocks, r, boil, liquid):
+    import numpy as np
+
+    fixed = calibrate(rows, boil, liquid, partition_properties([boil], blocks["handbook"], r)[0])
+    h0, s0 = fixed["delta_H"], fixed["delta_S"]
+    curves = {
+        label: partition_properties(grid, blocks[key], r, h0, s0)
+        for key, label in (("handbook", "Handbook, fixed offsets"), ("nave", "Nave, fixed offsets"))
+    }
+    with (out / "inventory-comparison.csv").open("x", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["T_K", *(f"{label}: {p}" for label in curves for p in PROPERTIES)])
+        writer.writerows(zip(grid, *[column for curve in curves.values() for column in curve.T]))
+
+    t_h, y_h = rows["Hultgren"]
+    t_j, y_j = rows["CPM"]
+    high = t_j > t_h.max()
+    rmse_h, rmse_j, at_6000 = {}, {}, {}
+    for label, curve in curves.items():
+        rmse_h[label] = rmse(curve[np.searchsorted(grid, t_h), 3] - y_h)
+        rmse_j[label] = rmse(curve[np.searchsorted(grid, t_j[high]), 3] - y_j[high])
+        at_6000[label] = float(curve[np.searchsorted(grid, 6000.), 3])
+    at_6000["JANAF"] = float(y_j[t_j == 6000.].item())
+    return curves, {
+        "shared_H0_J_per_mol_Fe": h0,
+        "shared_S0_J_per_mol_Fe_K": s0,
+        "Hultgren_298.15_to_3200_K_Cp_RMSE": rmse_h,
+        "JANAF_above_3200_K_Cp_RMSE": rmse_j,
+        "Cp_at_6000_K": at_6000,
+    }
+
+
 def run(args):
     import numpy as np
     import pycalphad
@@ -337,7 +402,9 @@ def run(args):
     from librecalphad_databases.unary_trial import _stage
 
     out = args.output_dir
-    records, rows, hashes, block = load_inputs(args.datasets)
+    inventory = args.level_inventory
+    records, rows, hashes, blocks = load_inputs(args.datasets, inventory)
+    block = blocks[inventory]
     sources = {name: (args.refstates / name).read_bytes()
                for name in ("LCRefstates.json", "LCSERparams.json", "refstate.py")}
     sources.update({"installed.xml": args.database.read_bytes(),
@@ -358,11 +425,11 @@ def run(args):
         dest.write_bytes(raw)
     (out / "run.py").write_bytes(Path(__file__).read_bytes())
     r = float(v.R)
-    equations = cp_equations(block, r)
+    equations = cp_equations(block, r, inventory)
     cp = fit_heat_capacity_candidate(
         [records["Hultgren"]], cp_model(block, r), normalization_basis=BASIS,
         provenance={"datasets_sha256": hashes, "selected": SOURCES["Hultgren"].as_posix(),
-                    "levels": SOURCES["levels"].as_posix(), "model_equations": equations,
+                    "levels": LEVEL_INVENTORIES[inventory][0].as_posix(), "model_equations": equations,
                     "driver_sha256": sha256((out / "run.py").read_bytes()).hexdigest()},
     )
     save_candidate(cp, out / "candidate", model_equations=equations)
@@ -377,6 +444,11 @@ def run(args):
     installed = Database(inputs / "installed.xml")
     boil = float(rows["GM_VAP"][0].item())
     liquid = evaluate(installed, "LIQUID", ["FE"], [boil], [[1.]])[0]
+    j_t, j_cp = rows["CPM"]
+    grid = np.unique(np.r_[np.linspace(100., 6000., 601), t_h, j_t[j_t > 0], boil])
+    fixed_curves, sensitivity = {}, None
+    if inventory == "nave":
+        fixed_curves, sensitivity = compare_inventories(out, rows, grid, blocks, r, boil, liquid)
     baseline = partition_properties([boil], block, r)[0]
     offsets = calibrate(rows, boil, liquid, baseline)
     write_json(out / "offsets.json", offsets)
@@ -414,8 +486,6 @@ def run(args):
     if reloaded.search(gas_gd()):
         raise RuntimeError("Unexpected GAS GD after XML round-trip.")
 
-    j_t, j_cp = rows["CPM"]
-    grid = np.unique(np.r_[np.linspace(100., 6000., 601), t_h, j_t[j_t > 0], boil])
     expected = partition_properties(grid, block, r, h0, s0)
     old, memory, exported = (evaluate(db, "GAS", ["FE"], grid, [[1.]])
                              for db in (installed, detached, reloaded))
@@ -455,6 +525,8 @@ def run(args):
     high = j_t > t_h.max()
     at_j = np.searchsorted(grid, j_t[high])
     metrics = {
+        "level_inventory": inventory, "source_levels": LEVEL_INVENTORIES[inventory][1],
+        "partition_energy_coordinates": len(block["theta_K"]),
         "Cp_status": cp.outcome, "Cp_diagnostic_objective": cp.objective_value,
         "Hultgren_298.15_to_3200_K_Cp_RMSE": {
             "candidate": rmse(np.asarray(cp.predictions)-y_h), "installed": rmse(at_h-y_h),
@@ -467,6 +539,7 @@ def run(args):
         "boiling_K": crossing, "vaporization_J_per_mol_Fe": delta[1],
         "stable_phases_at_Tboil_minus_plus_1_K": winners,
         "XML_check": structural["status"], "GAS_GD_removed": len(installed.search(gas_gd())),
+        "XML_bytes": path.stat().st_size,
         "property_grid_count": len(grid),
         "max_abs_XML_vs_partition": dict(zip(PROPERTIES, np.max(abs(exported-expected), axis=0).tolist())),
         "max_abs_C_GAS_change": dict(zip(PROPERTIES, np.max(abs(carbon-carbon_before), axis=0).tolist())),
@@ -474,9 +547,12 @@ def run(args):
         "max_abs_mixed_GAS_vs_ideal": mixed,
         "plugin_XML_check": worker["generation"]["stored_XML_preservation"]["status"],
     }
+    if sensitivity is not None:
+        metrics["inventory_sensitivity"] = sensitivity
     review_report(out, rows, old, exported, grid, block, r, offsets, metrics,
                   (str(installed.symbols["GGASFE"]),
-                   "; ".join(str(record["parameter"]) for record in installed.search(gas_gd()))))
+                   "; ".join(str(record["parameter"]) for record in installed.search(gas_gd()))),
+                  inventory, fixed_curves)
     write_json(out / "metrics.json", metrics)
     hashes_out = {p.relative_to(out).as_posix(): sha256(p.read_bytes()).hexdigest()
                   for p in sorted(out.rglob("*")) if p.is_file() and p != marker}
@@ -491,6 +567,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("datasets", "database", "unary-seed", "refstates", "output-dir"):
         parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--level-inventory", choices=tuple(LEVEL_INVENTORIES), default="handbook",
+                        help="Neutral Fe I inventory for the detached candidate (default: handbook).")
     run(parser.parse_args())
 
 

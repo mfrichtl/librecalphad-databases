@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from pycalphad import Database, variables as v
 import pytest
+from scipy.constants import c, h, k
 from tinydb import where
 
 from libreCalphad.fitting import fit_heat_capacity_candidate
@@ -27,10 +28,13 @@ def gas():
 def test_fixed_cp_and_reference_agree_with_independent_two_level_partition(gas):
     t = np.array([100., 298.15, 1000., 3133.345])
     r = float(v.R)
-    block = {"theta_K": [0., 600.], "degeneracy": [9, 7], "T_ref_K": 298.15}
-    q = 7*np.exp(-600/t)
+    wave = np.array([400., 0., 400.])
+    block = gas.level_block(wave, [0, 4, 2], np.zeros(3), 3)
+    assert block["degeneracy"] == [9, 1 + 5]
+    theta = 400 * 100*h*c/k
+    q = 6*np.exp(-theta/t)
     excited = q/(9+q)
-    cp = r * (2.5 + (600/t)**2 * excited*(1-excited))
+    cp = r * (2.5 + (theta/t)**2 * excited*(1-excited))
     dataset = {
         "components": ["FE"], "phases": ["GAS"], "output": "CPM",
         "solver": {"mode": "manual", "sublattice_site_ratios": [1],
@@ -44,12 +48,22 @@ def test_fixed_cp_and_reference_agree_with_independent_two_level_partition(gas):
     assert candidate.outcome == "not_optimized"
     np.testing.assert_allclose(candidate.predictions, cp, rtol=0, atol=1e-12)
     h0, s0 = 410000., 149.
-    h = h0 + r*(2.5*t + 600*excited)
-    s = s0 + r*(2.5*np.log(t/298.15) + np.log(9+q) + 600*excited/t)
+    enthalpy = h0 + r*(2.5*t + theta*excited)
+    s = s0 + r*(2.5*np.log(t/298.15) + np.log(9+q) + theta*excited/t)
     np.testing.assert_allclose(gas.partition_properties(t, block, r, h0, s0),
-                               np.column_stack((h-t*s, h, s, cp)), rtol=1e-13)
+                                np.column_stack((enthalpy-t*s, enthalpy, s, cp)), rtol=1e-13)
     with pytest.raises(ValueError, match="positive temperatures"):
         gas.partition_properties([0.], block, r)
+
+
+@pytest.mark.parametrize("wave,j", [
+    ([0., 400., 400.], [4, 2, 2]),
+    ([0., 400., 0.], [4, 2, 3]),
+    ([0., 400., 401.], [3, 2, 2]),
+])
+def test_rejects_duplicate_level_identities_or_invalid_ground(gas, wave, j):
+    with pytest.raises(ValueError, match="distinct .* levels and one J=4 ground zero"):
+        gas.level_block(np.array(wave), j, np.zeros(3), 3)
 
 
 def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, tmp_path):
