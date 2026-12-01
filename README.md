@@ -57,6 +57,7 @@ The test suite uses isolated fixtures and does not require those checkouts.
 - [Unary export and LCRefState](docs/unary-reference-state-export.md)
 - [Thermochemical trials](docs/thermochemical-trials.md) and
   [nonstable baselines](docs/nonstable-unary-baselines.md)
+- [Joint phase fitting with ESPEI](docs/joint-phase-fitting.md)
 - [Read-only audit walkthrough](examples/endmember_export_audit/README.md)
 - [Scoped implementation](docs/endmember-implementation.md) and
   [integration](docs/endmember-integration.md)

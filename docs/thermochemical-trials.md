@@ -5,6 +5,9 @@ candidate can be exported through the companion LCRefState plugin into a trial
 database, compared with energy/entropy measurements, and given a separately fitted
 affine correction. The Cp candidate and all source inputs remain unchanged.
 
+For a binary or multicomponent assessment that couples several phases, see
+[joint phase fitting with ESPEI](joint-phase-fitting.md).
+
 Follow the [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention):
 keep the latest three complete Gibbs candidate folders per target during fitting,
 separately from the three Cp folders. Baseline/corrected stages within one trial
