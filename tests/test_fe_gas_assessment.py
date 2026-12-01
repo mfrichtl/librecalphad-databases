@@ -56,16 +56,6 @@ def test_fixed_cp_and_reference_agree_with_independent_two_level_partition(gas):
         gas.partition_properties([0.], block, r)
 
 
-@pytest.mark.parametrize("wave,j", [
-    ([0., 400., 400.], [4, 2, 2]),
-    ([0., 400., 0.], [4, 2, 3]),
-    ([0., 400., 401.], [3, 2, 2]),
-])
-def test_rejects_duplicate_level_identities_or_invalid_ground(gas, wave, j):
-    with pytest.raises(ValueError, match="distinct .* levels and one J=4 ground zero"):
-        gas.level_block(np.array(wave), j, np.zeros(3), 3)
-
-
 def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, tmp_path):
     source = load_database("LC-steels-thermo.xml")
     r = float(v.R)

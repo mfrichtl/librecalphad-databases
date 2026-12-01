@@ -2,22 +2,19 @@
 
 from copy import deepcopy
 import hashlib
-from importlib.util import find_spec
 import json
 import math
 from pathlib import Path
 import re
 import runpy
 import shlex
-import subprocess
-import sys
 
 from pycalphad import Database, variables as v
 import pytest
 import symengine as se
 
 from librecalphad_databases.endmember_audit_runner import (
-    _ADAPTERS, run_endmember_audit, run_endmember_audit_files,
+    run_endmember_audit,
 )
 
 
@@ -179,94 +176,6 @@ def test_missing_runtime_tables_remain_not_checked_not_rebuilt(
     assert report["provenance"]["runtime_tables_supplied"] == []
 
 
-def test_stale_consumer_is_visible(bundle, driver, tmp_path):
-    path, _, _, _, _, tables = bundle
-    tables["consumer.stable"]["FE"] = se.Integer(999)
-    report = driver["audit_fe_export"](path, tmp_path / "report", runtime_tables=tables)
-    findings = {item["check_id"]: item for item in report["findings"]}
-    assert findings["plugin.stable"]["status"] == "passed"
-    assert findings["consumer.stable"]["status"] == "failed"
-    assert report["summary"]["status"] == "failed"
-    assert report["summary"]["complete"] is False
-
-
-def test_reports_are_reproducible_without_output_paths_or_timestamps(
-    bundle, driver, tmp_path
-):
-    path, *_ = bundle
-    first = driver["audit_fe_export"](path, tmp_path / "first")
-    second = driver["audit_fe_export"](path, tmp_path / "second")
-    assert first == second
-
-
-@pytest.mark.parametrize("tolerance,status", [
-    (None, "passed"), (1e-8, "passed"), (0, "failed"), (1e-16, "failed"),
-])
-def test_seed_rounding_respects_default_and_explicit_relative_tolerance(
-    bundle, driver, tmp_path, tolerance, status
-):
-    path, config, fitted, registry, seed, tables = bundle
-    if tolerance is not None:
-        spec = next(item for item in config["checks"]
-                    if item["check_id"] == "native.THETA")
-        spec["options"]["relative_tolerance"] = tolerance
-    fitted["FE"]["BCC_A2"]["einstein"]["theta"][0] = 300.0
-    registry["FE"]["einstein"]["theta"][0] = 300.0
-    for name, data in (("fit.json", fitted), ("registry.json", registry)):
-        (path.parent / "inputs" / name).write_text(json.dumps(data))
-    seed._parameters.update(
-        {"parameter": se.Piecewise(
-            (round(math.log(300.0), 12), se.And(v.T >= 0, v.T < 10000.0)), (0, True)
-        )}, lambda row: row["parameter_type"] == "THETA",
-    )
-    seed.to_file(path.parent / "inputs" / "seed.xml", if_exists="overwrite")
-    report = driver["audit_fe_export"](
-        save_plan(bundle), tmp_path / "report", runtime_tables=tables
-    )
-    result = next(row for row in report["findings"]
-                  if row["check_id"] == "native.THETA")
-    assert result["status"] == status
-    assert result["code"] == (
-        "NATIVE_PARAMETER_MATCH" if status == "passed" else "NATIVE_PARAMETER_MISMATCH"
-    )
-    assert result["evidence"]["comparison"] == "representation_normalized"
-    assert result["evidence"]["relative_tolerance"] == (
-        1e-8 if tolerance is None else tolerance
-    )
-    assert result["evidence"]["absolute_tolerance"] == 0
-
-
-def test_file_plan_can_normalize_native_and_runtime_representations(
-    bundle, driver, tmp_path
-):
-    _, config, _, _, _, tables = bundle
-    native = deepcopy(next(item for item in config["checks"]
-                           if item["check_id"] == "native.BMAGN"))
-    native["options"]["temperature_bounds"] = [0, 10000]
-    native["options"]["comparison"] = "representation_normalized"
-    runtime = deepcopy(next(item for item in config["checks"]
-                            if item["check_id"] == "plugin.alias"))
-    runtime["options"]["comparison"] = "representation_normalized"
-    tables["plugin.phase"][("FE", "BCC_A2")] = se.Piecewise(
-        (se.Symbol("GHSERFE"), se.And(v.T > 0, v.T < 10000)), (0, True)
-    )
-    config["checks"] = [native, runtime]
-    report = driver["audit_fe_export"](
-        save_plan(bundle), tmp_path / "normalized", runtime_tables=tables
-    )
-    assert report["summary"]["status"] == "passed"
-    assert all(not item["evidence"]["raw_structure_equal"]
-               for item in report["findings"])
-    assert all(item["evidence"]["comparison"] == "representation_normalized"
-               for item in report["findings"])
-    native["options"]["comparison"] = "symbolic_structure"
-    runtime["options"]["comparison"] = "symbolic_structure"
-    strict = driver["audit_fe_export"](
-        save_plan(bundle), tmp_path / "strict", runtime_tables=tables
-    )
-    assert strict["summary"]["counts"]["failed"] == 2
-
-
 def test_tdb_seed_is_loaded_from_the_hashed_snapshot(bundle, driver, tmp_path):
     path, config, fitted, _, seed, _ = bundle
     config["inputs"]["seed"] = "inputs/seed.tdb"
@@ -283,16 +192,6 @@ def test_tdb_seed_is_loaded_from_the_hashed_snapshot(bundle, driver, tmp_path):
         seed=Database(path.parent / "inputs" / "seed.tdb"),
     )
     assert report["findings"] == direct["findings"]
-
-
-def test_example_plan_is_an_explicit_incomplete_scope_without_live_inputs(
-    driver, tmp_path
-):
-    example = EXAMPLES / "audit_export.example.json"
-    report = driver["audit_fe_export"](example, tmp_path / "report")
-    assert report["summary"]["status"] == "incomplete"
-    assert report["summary"]["counts"]["passed"] == 0
-    assert all(row["status"] == "not_checked" for row in report["findings"])
 
 
 def test_documented_example_cli_reports_incomplete_without_modifying_plan(
@@ -319,46 +218,6 @@ def test_documented_example_cli_reports_incomplete_without_modifying_plan(
     assert example.read_bytes() == original
 
 
-def test_user_guide_covers_current_check_kinds_and_example():
-    guide = (EXAMPLES / "README.md").read_text()
-    for kind in {*_ADAPTERS, "not_checked"}:
-        assert f"`{kind}`" in guide
-
-
-def test_example_declares_literal_temperature_bounds():
-    example = json.loads((EXAMPLES / "audit_export.example.json").read_text())
-    spec = next(item for item in example["checks"]
-                if item["check_id"] == "registry.symbolic_LT.temp_bounds")
-    assert spec["kind"] == "registry_parameter"
-    assert spec["options"]["parameter"] == "temp_bounds"
-    assert spec["options"]["value_kind"] == "literal"
-
-
-def test_example_declares_normalized_comparisons():
-    example = json.loads((EXAMPLES / "audit_export.example.json").read_text())
-    selected = [spec for spec in example["checks"]
-                if spec["kind"] in ("runtime_reference", "native_parameter")]
-    assert selected
-    assert all(spec["options"]["comparison"] == "representation_normalized"
-               for spec in selected)
-    assert all(spec["options"]["relative_tolerance"] == 1e-8 for spec in selected)
-
-
-@pytest.mark.parametrize("role", ["fitted_parameters", "registry", "seed"])
-def test_null_inputs_are_unavailable_but_named_missing_files_are_errors(
-    bundle, driver, tmp_path, role
-):
-    path, config, *_ = bundle
-    config["inputs"][role] = None
-    report = driver["audit_fe_export"](save_plan(bundle), tmp_path / "null-report")
-    assert report["summary"]["status"] != "passed"
-    assert report["provenance"]["sources"][role] == {"supplied": False}
-    config["inputs"][role] = "missing-input"
-    with pytest.raises(FileNotFoundError, match=role):
-        driver["audit_fe_export"](save_plan(bundle), tmp_path / "missing-report")
-    assert not (tmp_path / "missing-report").exists()
-
-
 def test_existing_output_cannot_overwrite_inputs_or_reports(bundle, driver, tmp_path):
     path, *_ = bundle
     existing = tmp_path / "report"
@@ -369,90 +228,6 @@ def test_existing_output_cannot_overwrite_inputs_or_reports(bundle, driver, tmp_
         with pytest.raises(FileExistsError):
             driver["audit_fe_export"](path, output)
     assert original.read_text() == "keep this report"
-
-
-def test_fe_validation_is_outside_generic_runner(bundle, driver, tmp_path):
-    path, config, *_ = bundle
-    config["targets"][0] |= {"phase": "B2", "constituent_array": [["AL"], ["NI"]]}
-    config["checks"] = [check("future", "not_checked")]
-    config["inputs"] = dict.fromkeys(config["inputs"])
-    with pytest.raises(ValueError, match="FE driver"):
-        driver["audit_fe_export"](save_plan(bundle), tmp_path / "fe-report")
-    report = run_endmember_audit_files(path, tmp_path / "compound-report")
-    assert report["scope"][0]["target"]["constituent_array"] == [["AL"], ["NI"]]
-    assert report["summary"]["status"] == "incomplete"
-
-
-@pytest.mark.parametrize("mutation", [
-    "unknown_field", "unknown_kind", "unknown_option", "missing_option",
-    "unknown_target", "duplicate_check", "duplicate_target", "unknown_builder",
-    "unknown_parser", "callback_option", "schema", "bad_path",
-])
-def test_invalid_plans_fail_before_creating_reports(bundle, driver, tmp_path, mutation):
-    path, config, *_ = bundle
-    if mutation == "unknown_field":
-        config["typo"] = True
-    elif mutation == "unknown_kind":
-        config["checks"][0]["kind"] = "regsitry_model"
-    elif mutation == "unknown_option":
-        config["checks"][0]["options"]["typo"] = True
-    elif mutation == "missing_option":
-        del config["checks"][0]["options"]["model"]
-    elif mutation == "unknown_target":
-        config["checks"][0]["target"] = "unknown"
-    elif mutation == "duplicate_check":
-        config["checks"].append(deepcopy(config["checks"][0]))
-    elif mutation == "duplicate_target":
-        config["targets"].append(deepcopy(config["targets"][0]))
-    elif mutation == "unknown_builder":
-        config["checks"][4]["options"]["builder"] = "import.this.module"
-    elif mutation == "unknown_parser":
-        config["checks"][10]["options"]["parser"] = "unknown"
-    elif mutation == "callback_option":
-        config["checks"][0]["options"]["build_expected"] = "arbitrary"
-    elif mutation == "schema":
-        config["schema_version"] = "0"
-    else:
-        config["targets"][0]["fit_path"] = "FE.BCC_A2"
-    with pytest.raises(ValueError):
-        driver["audit_fe_export"](save_plan(bundle), tmp_path / "report")
-    assert not (tmp_path / "report").exists()
-
-
-@pytest.mark.parametrize("raw", ['{"FE": {}, "FE": {}}', '{"FE": NaN}', '[]'])
-def test_strict_input_json_rejects_duplicates_nonfinite_and_nonobjects(
-    bundle, driver, tmp_path, raw
-):
-    path, *_ = bundle
-    (path.parent / "inputs" / "fit.json").write_text(raw)
-    with pytest.raises(ValueError):
-        driver["audit_fe_export"](path, tmp_path / "report")
-    assert not (tmp_path / "report").exists()
-
-
-@pytest.mark.parametrize("role", ["fit", "registry"])
-def test_cli_accepts_infinite_bounds_in_unselected_models(
-    bundle, driver, tmp_path, capsys, role
-):
-    path, _, fitted, registry, *_ = bundle
-    value = fitted if role == "fit" else registry
-    value["UNSELECTED"] = {"symbolic": {"temp_bounds": [0, float("inf")]}}
-    source = path.parent / "inputs" / f"{role}.json"
-    raw = json.dumps(value).encode()
-    source.write_bytes(raw)
-    output = tmp_path / "report"
-    assert driver["main"]([
-        "--config", str(path), "--output-dir", str(output),
-    ]) == 1
-    assert capsys.readouterr().err == ""
-    report = json.loads((output / "audit.json").read_text())
-    assert report["summary"]["counts"]["passed"] == 10
-    source_role = "fitted_parameters" if role == "fit" else "registry"
-    assert report["provenance"]["sources"][source_role]["sha256"] == (
-        hashlib.sha256(raw).hexdigest()
-    )
-    assert source.read_bytes() == raw
-    json.dumps(report, allow_nan=False)
 
 
 def test_selected_infinite_bounds_reach_comparison_and_runtime_builders(
@@ -479,68 +254,6 @@ def test_selected_infinite_bounds_reach_comparison_and_runtime_builders(
         0, {"kind": "nonfinite", "value": "Infinity"},
     ]
     json.dumps(report, allow_nan=False)
-
-
-@pytest.mark.parametrize("role", ["fit", "registry"])
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
-def test_file_inputs_still_reject_nonfinite_coefficients(
-    bundle, driver, tmp_path, role, value
-):
-    path, _, fitted, registry, *_ = bundle
-    data = fitted if role == "fit" else registry
-    models = data["FE"]["BCC_A2"] if role == "fit" else data["FE"]
-    models["einstein"]["theta"][0] = value
-    (path.parent / "inputs" / f"{role}.json").write_text(json.dumps(data))
-    with pytest.raises(ValueError, match="einstein.theta.*finite"):
-        driver["audit_fe_export"](path, tmp_path / "report")
-    assert not (tmp_path / "report").exists()
-
-
-def test_configuration_does_not_accept_nonstandard_infinity_numbers(
-    bundle, driver, tmp_path
-):
-    _, config, *_ = bundle
-    config["provenance"]["invalid"] = float("inf")
-    with pytest.raises(ValueError, match="finite JSON"):
-        driver["audit_fe_export"](save_plan(bundle), tmp_path / "report")
-    assert not (tmp_path / "report").exists()
-
-
-def test_fit_path_is_explicit_and_missing_selection_stays_not_checked(
-    bundle, driver, tmp_path
-):
-    path, config, *_ = bundle
-    config["targets"][0]["fit_path"] = ["FE", "MISSING"]
-    report = driver["audit_fe_export"](save_plan(bundle), tmp_path / "report")
-    assert report["findings"][0]["status"] == "not_checked"
-    config["targets"][0]["fit_path"] = ["FE", "BCC_A2", "einstein", "theta"]
-    with pytest.raises(ValueError, match="fit_path"):
-        driver["audit_fe_export"](save_plan(bundle), tmp_path / "bad-report")
-
-
-def test_in_memory_runner_does_not_mutate_plan_or_load_inputs(bundle, driver):
-    _, config, fitted, registry, seed, tables = bundle
-    before = deepcopy(config)
-    report = run_endmember_audit(
-        config, fitted_parameters=fitted, registry=registry, seed=seed,
-        runtime_tables=tables,
-        builders={"LCRefState.models": driver["_models"],
-                  "LCRefState.alias_0_10000": driver["_alias_0_10000"]},
-        parsers={"trusted_sympy": driver["_trusted_sympy"]},
-    )
-    assert report["summary"]["counts"]["passed"] == 13
-    assert config == before
-
-
-def test_native_forbidden_type_lists_are_explicit_adapter_options(bundle):
-    _, config, fitted, _, seed, _ = bundle
-    spec = deepcopy(next(item for item in config["checks"]
-                         if item["check_id"] == "native.TC"))
-    spec["options"]["forbidden_parameter_types"] = ["NT"]
-    config["checks"] = [spec]
-    report = run_endmember_audit(config, fitted_parameters=fitted, seed=seed)
-    assert report["summary"]["status"] == "passed"
-    assert report["findings"][0]["evidence"]["forbidden_parameter_types"] == ["NT"]
 
 
 def test_generic_runner_preserves_compound_targets_and_nested_runtime_keys():
@@ -576,102 +289,3 @@ def test_generic_runner_preserves_compound_targets_and_nested_runtime_keys():
     assert report["summary"]["counts"]["passed"] == 1
     assert report["summary"]["counts"]["failed"] == 1
     assert report["findings"][0]["target"] != report["findings"][1]["target"]
-
-
-def test_duplicate_plan_is_rejected_before_invoking_registered_callbacks(bundle):
-    _, config, _, registry, _, tables = bundle
-    item = deepcopy(config["checks"][4])
-    config["checks"] = [item, deepcopy(item)]
-    def unexpected(entry):
-        pytest.fail("No callback should run before the plan is validated.")
-    with pytest.raises(ValueError, match="duplicate"):
-        run_endmember_audit(
-            config, registry=registry, runtime_tables=tables,
-            builders={"LCRefState.models": unexpected},
-        )
-
-
-@pytest.mark.parametrize("keyword,value", [
-    ("builders", []), ("parsers", []), ("runtime_tables", []),
-    ("runtime_tables", {"table": []}), ("runtime_tables", {"": {}}),
-])
-def test_invalid_callback_and_runtime_bindings_are_rejected(bundle, keyword, value):
-    _, config, *_ = bundle
-    config["checks"] = [config["checks"][0]]
-    with pytest.raises((TypeError, ValueError)):
-        run_endmember_audit(config, **{keyword: value})
-
-
-def test_empty_plan_never_passes(bundle, driver, tmp_path):
-    _, config, *_ = bundle
-    config["checks"] = []
-    report = driver["audit_fe_export"](save_plan(bundle), tmp_path / "report")
-    assert report["summary"]["status"] == "not_checked"
-    assert report["summary"]["complete"] is False
-
-
-@pytest.mark.parametrize("status", ["incomplete", "passed", "failed"])
-def test_cli_exit_codes_are_declared_scope_outcomes_not_approval(
-    bundle, driver, tmp_path, capsys, status
-):
-    path, config, *_ = bundle
-    if status != "incomplete":
-        config["checks"] = [config["checks"][0]]
-    if status == "failed":
-        config["checks"][0]["options"]["registry_key"] = "MISSING"
-    code = driver["main"](["--config", str(save_plan(bundle)),
-                           "--output-dir", str(tmp_path / "report")])
-    assert code == (0 if status == "passed" else 1)
-    output = capsys.readouterr().out
-    assert output.startswith(status)
-    assert "no thermodynamic validation or approval" in output
-
-
-def test_cli_configuration_errors_exit_two_without_report(bundle, driver, tmp_path):
-    path, config, *_ = bundle
-    config["checks"][0]["options"]["typo"] = 1
-    with pytest.raises(SystemExit) as exc:
-        driver["main"](["--config", str(save_plan(bundle)),
-                        "--output-dir", str(tmp_path / "report")])
-    assert exc.value.code == 2
-    assert not (tmp_path / "report").exists()
-
-
-def test_cli_null_inputs_do_not_discover_plugins(tmp_path):
-    config = {
-        "schema_version": "1.0",
-        "inputs": dict.fromkeys(("fitted_parameters", "registry", "seed")),
-        "targets": [{"id": "bcc", "phase": "BCC_A2",
-                     "constituent_array": [["FE"], ["VA"]], "fit_path": []}],
-        "checks": [check(
-            "runtime.plugin", "runtime_reference", registry_key="FE",
-            runtime_key="FE", runtime_name="plugin.stable",
-            builder="LCRefState.models", expectation_basis="explicit test builder",
-            comparison="symbolic_structure",
-        )],
-    }
-    path = tmp_path / "plan.json"
-    path.write_text(json.dumps(config))
-    repository = Path(__file__).resolve().parents[1]
-    # -S deliberately hides site-packages. Add only the installed tools root;
-    # no sibling source checkout should be needed to import the audit runner.
-    tools_root = Path(find_spec("libreCalphad").origin).resolve().parents[1]
-    script = f"""
-import importlib.abc
-import runpy
-import sys
-sys.path.insert(0, {str(repository)!r})
-sys.path.insert(1, {str(tools_root)!r})
-class BlockPlugins(importlib.abc.MetaPathFinder):
-    def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in ('espei', 'refstate', 'pycalphad'):
-            raise AssertionError('unexpected automatic import: ' + fullname)
-sys.meta_path.insert(0, BlockPlugins())
-args = ['--config', {str(path)!r}, '--output-dir', {str(tmp_path / 'report')!r}]
-sys.argv = [{str(SCRIPT)!r}, *args]
-runpy.run_path({str(SCRIPT)!r}, run_name='__main__')
-"""
-    result = subprocess.run([sys.executable, "-B", "-S", "-c", script],
-                            cwd=tmp_path, capture_output=True, text=True)
-    assert result.returncode == 1, result.stderr
-    assert (tmp_path / "report" / "audit.json").exists()

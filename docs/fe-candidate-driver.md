@@ -1,7 +1,8 @@
-# Fe BCC candidate driver
+# Fe BCC and FCC candidate drivers
 
-The assessment-specific `FE-fit-bcc.py` is a thin CLI around the fit-only adapter
-and review-bundle saver. From the repository root:
+`FE-fit-bcc.py` and `FE-fit-fcc.py` are thin entry points for the shared Fe Cp
+workflow. It uses the fit-only adapter and review-bundle saver. With the package
+installed, run from the repository root:
 
 ```sh
 python3 librecalphad_databases/LC-steels_validation/FE/FE-fit-bcc.py \
@@ -15,16 +16,18 @@ script directory. The output must be new and its parent must exist. Importing
 the driver or requesting `--help` performs no fitting, source-data reads, scientific
 imports, plugin discovery, or assessment writes. `main()` owns CLI execution.
 
-The driver reads only the `BCC_A2` section of the selected settings file, preserves
-its values/instructions, and requires any configured Xiong `p` to be fixed at
-`0.37`. It rejects a conflicting setting rather than overriding it. No magnetic,
+Each driver reads only its phase section (`BCC_A2` or `FCC_A1`) of the selected
+settings file, preserves its values/instructions, and requires configured Xiong
+`p` to be fixed at `0.37` for BCC or `0.25` for FCC. It rejects a conflicting
+setting rather than overriding it. No magnetic,
 melt, or other model is inserted when absent. Numerical models/optimizer defaults
 remain the reusable fitter's responsibility; no offsets are calibrated here.
 
 ### Narrow dataset-reader contract
 
 - Recursively read `*.json` files in sorted path order and select exact
-  `phases: ["BCC_A2"]`, `components: ["FE", "VA"]`, `output: "CPM"` matches.
+  `phases: ["BCC_A2"]` or `["FCC_A1"]` (as appropriate),
+  `components: ["FE", "VA"]`, `output: "CPM"` matches.
   This preserves the former exact-list selection, including component order.
   Non-dataset JSON and nonmatching records are ignored, not fitted.
 - `disabled` must be boolean on matching records; true records are skipped before

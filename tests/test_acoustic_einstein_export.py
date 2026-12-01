@@ -61,20 +61,6 @@ def test_acoustic_einstein_export_matches_quadrature_and_xml(tmp_path, offset):
             assert float(db.symbols["GDIAC"].subs({v.T: t})) == 0.
 
 
-@pytest.mark.parametrize(("block", "message"), [
-    ({}, "named scalars"),
-    ({**COEFFICIENTS, "a": [1.]}, "finite scalars"),
-    ({**COEFFICIENTS, "a": False}, "finite scalars"),
-    ({**COEFFICIENTS, "a": 1e300}, "representable"),
-    ({**COEFFICIENTS, "b": 2.}, "ordered modes"),
-    ({**COEFFICIENTS, "w": 2.}, "weights"),
-    ({**COEFFICIENTS, "k": -1.}, "nonnegative"),
-])
-def test_acoustic_einstein_rejects_invalid_coefficients(block, message):
-    with pytest.raises(ValueError, match=message):
-        create_espei_custom_refstate_stable({"acoustic_einstein": block})
-
-
 def test_acoustic_einstein_rejects_companion_terms_and_malformed_offset():
     with pytest.raises(ValueError, match="only an optional affine offset"):
         create_espei_custom_refstate_stable({

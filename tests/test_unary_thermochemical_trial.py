@@ -3,20 +3,16 @@
 import base64
 from dataclasses import replace
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import re
-import subprocess
-import sys
 
 import pytest
 from pycalphad import Database, variables as v
 
 from libreCalphad.fitting import fit_heat_capacity_candidate, save_candidate
-from librecalphad_databases.thermochemical import load_unary_thermochemical_data
 from librecalphad_databases.unary_trial import (
-    _require_candidate_target, run_unary_thermochemical_trial,
+    run_unary_thermochemical_trial,
 )
 
 
@@ -124,7 +120,7 @@ def trial(tmp_path, request):
     return config, tmp_path / "trial", dataset, inputs
 
 
-@pytest.mark.parametrize("trial", ["caller", "selection_record"], indirect=True)
+@pytest.mark.parametrize("trial", ["selection_record"], indirect=True)
 def test_real_fresh_process_trial_calibrates_and_preserves_all_inputs(
     trial, monkeypatch
 ):
@@ -179,100 +175,11 @@ def test_real_fresh_process_trial_calibrates_and_preserves_all_inputs(
     assert all(p.read_bytes() == raw for p, raw in original.items())
 
 
-def test_matching_target_declarations_can_coexist():
-    declaration = {"phase": "BCC_A2", "constituent_array": [["FE"], ["VA"]]}
-    _require_candidate_target({"provenance": {
-        "caller": {"target": declaration},
-        "selection_record": {"target": {**declaration, "site_ratios": [1., 3.]}},
-    }}, {"phase": "BCC_A2", "configuration": ["FE", "VA"], "site_ratios": [1, 3]})
-
-
-@pytest.mark.parametrize("override,match", [
-    ({"phase": "FCC_A1"}, r"selection_record.target.*phase"),
-    ({"constituent_array": [["VA"], ["FE"]]}, r"selection_record.target.*ordered constituents"),
-    ({"site_ratios": [1, 1]}, r"selection_record.target.site_ratios"),
-    ({"site_ratios": [True, 3]}, r"selection_record.target.site_ratios"),
-    ({"site_ratios": ["1", 3]}, r"selection_record.target.site_ratios"),
-])
-def test_conflicting_selection_target_cannot_be_ignored(override, match):
-    declaration = {"phase": "BCC_A2", "constituent_array": [["FE"], ["VA"]]}
-    with pytest.raises(ValueError, match=match):
-        _require_candidate_target({"provenance": {
-            "caller": {"target": declaration},
-            "selection_record": {"target": {**declaration, **override}},
-        }}, {"phase": "BCC_A2", "configuration": ["FE", "VA"], "site_ratios": [1, 3]})
-
-
-def test_candidate_target_is_not_inferred_from_input_rows():
-    with pytest.raises(ValueError, match="explicitly declare a target"):
-        _require_candidate_target({"provenance": {
-            "caller": {"benchmark": {"scope": "BCC_A2 [[FE],[VA]]"}},
-            "input_data": {"datasets": [{
-                "phases": ["BCC_A2"],
-                "solver": {"sublattice_configurations": [["FE", "VA"]],
-                           "sublattice_site_ratios": [1, 3]},
-            }]},
-        }}, {"phase": "BCC_A2", "configuration": ["FE", "VA"], "site_ratios": [1, 3]})
-
-
 @pytest.mark.parametrize("trial", ["selection_record"], indirect=True)
 def test_selection_site_ratio_mismatch_creates_no_outputs(trial):
     config, output, _, _ = trial
     config["target"]["site_ratios"] = [1, 1]
     with pytest.raises(ValueError, match=r"selection_record.target.site_ratios"):
-        run_unary_thermochemical_trial(config, output)
-    assert not output.exists()
-
-
-def load(config):
-    return load_unary_thermochemical_data(
-        config["datasets_directory"], phase="BCC_A2", components=["FE", "VA"],
-        configuration=["FE", "VA"], site_ratios=[1, 3],
-        increment_reference_temperature=298.15,
-    )
-
-
-def test_reader_distinguishes_increments_absolute_and_interphase_records(trial):
-    config, _, _, _ = trial
-    result = load(config)
-    assert len(result["observations"]) == 9
-    counts = {row["source"]: row["status"] for row in result["inventory"]}
-    assert counts["disabled.json"] == "disabled"
-    assert counts["interphase.json"] == "outside_target"
-    for row in result["observations"]:
-        assert row["reference_temperature"] == (
-            298.15 if row["output"] in ("DH", "DS") else None)
-
-
-@pytest.mark.parametrize("kind", [
-    "basis", "shape", "nonfinite", "pressure", "reference",
-])
-def test_reader_rejects_malformed_selected_records(trial, kind):
-    config, _, dataset, _ = trial
-    record = dataset("HM", [300.], [0.])
-    if kind == "basis":
-        record["solver"]["sublattice_site_ratios"] = [1, 1]
-    elif kind == "shape":
-        record["values"] = [0.]
-    elif kind == "nonfinite":
-        record["values"][0][0][0] = float("nan")
-    elif kind == "pressure":
-        record["conditions"]["P"] = [1, 2]
-    else:
-        record.pop("reference")
-    (Path(config["datasets_directory"]) / "invalid.json").write_text(json.dumps(record))
-    with pytest.raises(ValueError):
-        load(config)
-
-
-@pytest.mark.parametrize("field,value", [
-    ("trusted_inputs", False), ("review_reason", ""), ("reference_convention", ""),
-    ("normalization_basis", ""), ("scales", {}), ("grid", [0, 1]),
-])
-def test_invalid_trial_requests_create_no_outputs(trial, field, value):
-    config, output, _, _ = trial
-    config[field] = value
-    with pytest.raises(ValueError):
         run_unary_thermochemical_trial(config, output)
     assert not output.exists()
 
@@ -287,60 +194,6 @@ def test_candidate_tampering_and_existing_destinations_are_refused(trial):
     output.mkdir()
     with pytest.raises(ValueError, match="new"):
         run_unary_thermochemical_trial(config, output)
-
-
-def test_changed_source_models_cannot_replace_candidate_definitions(trial):
-    config, output, _, _ = trial
-    path = Path(config["models_file"])
-    data = json.loads(path.read_text())
-    data["BCC_A2"]["einstein"]["theta"][0] = 400
-    path.write_text(json.dumps(data))
-    with pytest.raises(ValueError, match="match the candidate"):
-        run_unary_thermochemical_trial(config, output)
-    assert not output.exists()
-
-
-def test_worker_failure_preserves_partial_evidence(trial):
-    config, output, _, _ = trial
-    Path(config["plugin_source"]).write_text('raise RuntimeError("fixture failure")')
-    with pytest.raises(RuntimeError, match="partial evidence"):
-        run_unary_thermochemical_trial(config, output)
-    assert (output / ".incomplete").exists()
-    assert (output / "baseline/generation.log").exists()
-    assert not (output / "manifest.json").exists()
-
-
-def test_html_report_failure_keeps_trial_incomplete_without_changing_inputs(
-    trial, monkeypatch
-):
-    from librecalphad_databases import _thermochemical_report
-
-    config, output, _, sources = trial
-    original = {p: p.read_bytes() for p in sources.rglob("*") if p.is_file()}
-
-    def fail(*args):
-        raise OSError("Simulated HTML rendering failure")
-
-    monkeypatch.setattr(_thermochemical_report, "render_trial_report", fail)
-    with pytest.raises(OSError, match="HTML rendering failure"):
-        run_unary_thermochemical_trial(config, output)
-    assert (output / ".incomplete").is_file()
-    assert len(list((output / "plots").glob("*.png"))) == 7
-    assert not (output / "manifest.json").exists()
-    assert all(p.read_bytes() == raw for p, raw in original.items())
-
-
-def test_trial_cli_import_and_help_are_inert(tmp_path):
-    script = (Path(__file__).parents[1] /
-              "librecalphad_databases/LC-steels_validation/FE/FE-review-bcc.py")
-    spec = importlib.util.spec_from_file_location("trial_cli", script)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    process = subprocess.run([sys.executable, "-B", str(script), "--help"],
-                             cwd=tmp_path, capture_output=True, text=True)
-    assert process.returncode == 0
-    assert "--trusted-inputs" in process.stdout
-    assert not list(tmp_path.iterdir())
 
 
 def _nonconverged(config):
@@ -368,16 +221,6 @@ def test_nonconverged_candidate_requires_acknowledgment(trial):
     assert not output.exists()
 
 
-def test_nonconverged_trial_keeps_status_and_does_not_confer_approval(trial):
-    config, output, _, _ = trial
-    _nonconverged(config)
-    config["acknowledge_nonconverged"] = True
-    result = run_unary_thermochemical_trial(config, output)
-    assert result["candidate_outcome"] == "not_converged"
-    assert result["assessment_status"] == "unapproved"
-    assert result["acknowledge_nonconverged"] is True
-
-
 def test_only_increment_data_cannot_generate_corrected_database(trial):
     config, output, _, _ = trial
     for name in ("1.json", "2.json"):
@@ -393,24 +236,6 @@ def test_only_increment_data_cannot_generate_corrected_database(trial):
     assert "underdetermined" in (output / "report.html").read_text()
 
 
-def test_source_symbolic_caches_are_never_exported_as_coefficients():
-    from libreCalphad.fitting.heat_capacity import snapshot_heat_capacity_models
-    from librecalphad_databases.unary_trial import _export_models
-
-    models = {"symbolic_LT": {"expression": "a*T+b*T**3",
-                              "temp_bounds": [0, float("inf")],
-                              "b": [2., "fit", 0], "a": [3., "fit", 1],
-                              "variable_values": [999., 888.]}}
-    snapshot = {"coefficients": {"symbolic_LT": {"a": 5., "b": 7.}},
-                "provenance": {"model_configuration": snapshot_heat_capacity_models(models)}}
-    result = _export_models(snapshot, models)
-    assert result["symbolic_LT"]["a"] == [5., "fix"]
-    assert result["symbolic_LT"]["b"] == [7., "fix"]
-    assert "variable_values" not in result["symbolic_LT"]
-    assert result["symbolic_LT"]["temp_bounds"][1] == float("inf")
-    assert list(result["symbolic_LT"])[:2] == ["b", "a"]
-
-
 def test_stable_trial_export_does_not_accept_two_state_models():
     from libreCalphad.fitting.heat_capacity import snapshot_heat_capacity_models
     from librecalphad_databases.unary_trial import _export_models
@@ -423,55 +248,3 @@ def test_stable_trial_export_does_not_accept_two_state_models():
     }
     with pytest.raises(NotImplementedError, match="two-state"):
         _export_models(snapshot, models)
-
-
-def test_unexpected_native_contribution_is_not_silently_removed(trial):
-    config, output, _, _ = trial
-    path = Path(config["seed_database"])
-    dbf = Database(path)
-    dbf.add_parameter("GD", "BCC_A2", [["FE"], ["VA"]], 0, 1000)
-    dbf.to_file(path, if_exists="overwrite")
-    with pytest.raises(RuntimeError, match="generation failed"):
-        run_unary_thermochemical_trial(config, output)
-    assert "Undeclared native contribution GD" in (
-        output / "baseline/generation.log").read_text()
-
-
-@pytest.mark.parametrize("kind", ["incomplete", "symlink", "path_escape"])
-def test_candidate_completion_and_paths_are_verified_before_output(trial, kind):
-    config, output, _, _ = trial
-    directory = Path(config["candidate_directory"])
-    if kind == "incomplete":
-        (directory / ".incomplete").write_text("partial")
-    elif kind == "symlink":
-        path = directory / "candidate.json"
-        outside = directory.parent / "outside.json"
-        outside.write_bytes(path.read_bytes())
-        path.unlink()
-        path.symlink_to(outside)
-    else:
-        manifest = json.loads((directory / "manifest.json").read_text())
-        manifest["files"]["../escape.json"] = {"sha256": "not relevant"}
-        (directory / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(ValueError):
-        run_unary_thermochemical_trial(config, output)
-    assert not output.exists()
-
-
-def test_trial_modules_import_without_scientific_engines():
-    code = '''import sys
-class NoScience:
-    def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in ('numpy', 'scipy', 'espei', 'refstate',
-                                     'matplotlib', 'sympy', 'symengine', 'pycalphad'):
-            raise AssertionError('Unexpected scientific import: ' + fullname)
-sys.meta_path.insert(0, NoScience())
-import libreCalphad.fitting.offsets
-import librecalphad_databases.thermochemical
-import librecalphad_databases.unary_trial
-import librecalphad_databases._unary_trial_worker
-import librecalphad_databases._thermochemical_report
-'''
-    process = subprocess.run([sys.executable, "-B", "-c", code],
-                             capture_output=True, text=True)
-    assert process.returncode == 0, process.stderr

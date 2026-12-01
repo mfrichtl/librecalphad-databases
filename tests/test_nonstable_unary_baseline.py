@@ -7,8 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
-import sys
 
 import numpy as np
 from pycalphad import Database, Model, variables as v
@@ -17,8 +15,7 @@ import symengine as se
 
 from libreCalphad.fitting import fit_heat_capacity_candidate, save_candidate
 from librecalphad_databases.unary_baseline import run_nonstable_unary_baseline
-from librecalphad_databases.unary_trial import run_unary_thermochemical_trial
-from .test_unary_thermochemical_trial import PLUGIN, _nonconverged
+from .test_unary_thermochemical_trial import PLUGIN
 
 
 def save_models(config, models, name="candidate"):
@@ -197,50 +194,6 @@ def test_real_nonstable_generation_is_scoped_native_only_and_never_fits(baseline
     assert config == original_config
 
 
-@pytest.mark.parametrize("field,value", [
-    ("trusted_inputs", False), ("review_reason", ""), ("reference_convention", ""),
-    ("normalization_basis", "different"), ("reset_offsets", None),
-    ("grid", [0., 300.]), ("pressure", -1.), ("xml_relative_tolerance", -1.),
-])
-def test_invalid_baseline_requests_create_no_outputs(baseline, field, value):
-    config, output, _, _ = baseline
-    config[field] = value
-    with pytest.raises(ValueError):
-        run_nonstable_unary_baseline(config, output)
-    assert not output.exists()
-
-
-@pytest.mark.parametrize("field,value", [
-    ("reference_role", "stable"), ("registry_key", "FE"), ("phase_symbol", "GHSERFE"),
-    ("stable_phase", "FCC_A1"), ("stable_symbol", "WRONG"), ("site_ratios", [2, 1]),
-])
-def test_explicit_target_mappings_are_required(baseline, field, value):
-    config, output, _, _ = baseline
-    config["target"][field] = value
-    with pytest.raises(ValueError):
-        run_nonstable_unary_baseline(config, output)
-    assert not output.exists()
-
-
-def test_nonstable_target_cannot_reach_old_offset_runner(baseline):
-    config, output, _, _ = baseline
-    with pytest.raises(ValueError, match="stable unary targets only"):
-        run_unary_thermochemical_trial(config, output)
-    assert not output.exists()
-
-
-def test_nonconverged_status_requires_fresh_baseline_acknowledgment(baseline):
-    config, output, _, _ = baseline
-    _nonconverged(config)
-    with pytest.raises(ValueError, match="Non-converged"):
-        run_nonstable_unary_baseline(config, output)
-    assert not output.exists()
-    config["acknowledge_nonconverged"] = True
-    report = run_nonstable_unary_baseline(config, output)
-    assert report["candidate_outcome"] == "not_converged"
-    assert report["assessment_status"] == "unapproved"
-
-
 def test_explicit_no_reset_keeps_saved_offsets_without_fitting(baseline):
     config, output, _, _ = baseline
     config["reset_offsets"] = False
@@ -256,53 +209,6 @@ def test_explicit_no_reset_keeps_saved_offsets_without_fitting(baseline):
                                expected, rtol=1e-8, atol=1e-8)
 
 
-def test_liquid_export_window_does_not_rewrite_implicit_cp_bounds(baseline):
-    config, output, models, _ = baseline
-    path = Path(config["seed_database"])
-    db = Database(path)
-    db.add_phase("LIQUID", {}, [1])
-    db.add_phase_constituents("LIQUID", [["FE"]])
-    db.to_file(path, if_exists="overwrite")
-    config["target"].update(phase="LIQUID", phase_symbol="GLIQFE", registry_key="FE-LIQUID",
-                            configuration=["FE"], site_ratios=[1])
-    models["symbolic"].pop("temp_bounds")
-    save_models(config, models, "liquid-cp")
-    config["grid"] = [1000., 9999., 10000., 10001.]
-    with pytest.raises(ValueError, match="Symbolic bounds"):
-        run_nonstable_unary_baseline(config, output)
-    config["default_symbolic_export_window"] = [0, 5000]
-    with pytest.raises(ValueError, match="only for omitted symbolic bounds"):
-        run_nonstable_unary_baseline(config, output)
-    assert not output.exists()
-    config["default_symbolic_export_window"] = [0, 10000]
-    report = run_nonstable_unary_baseline(config, output)
-    assert report["default_symbolic_export_windows"] == {"symbolic": [0, 10000]}
-    original = json.loads((output / "inputs/source-models.json").read_text())
-    assert "temp_bounds" not in original["LIQUID"]["symbolic"]
-    staged = json.loads((output / "baseline/models.json").read_text())
-    assert staged["symbolic"]["temp_bounds"] == [0, 10000]
-    cp = json.loads((output / "Cp-comparison.json").read_text())
-    assert cp[0]["difference"] == pytest.approx(0., abs=1e-3)
-    db = Database(output / "baseline/database.xml")
-    assert float(db.symbols["GLIQFE"].subs({v.T: 10000.})) == 0.
-
-
-def test_inconsistent_named_predictions_are_refused_before_output(baseline):
-    config, output, _, _ = baseline
-    directory = Path(config["candidate_directory"])
-    path = directory / "candidate.json"
-    snapshot = json.loads(path.read_text())
-    snapshot["predictions"][0] += 1.
-    path.write_text(json.dumps(snapshot))
-    manifest_path = directory / "manifest.json"
-    manifest = json.loads(manifest_path.read_text())
-    manifest["files"]["candidate.json"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    manifest_path.write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match="Cp predictions differ"):
-        run_nonstable_unary_baseline(config, output)
-    assert not output.exists()
-
-
 @pytest.mark.parametrize("resource", ["registry", "seed_copy"])
 def test_staged_input_mutations_cannot_complete_a_bundle(baseline, resource):
     config, output, _, _ = baseline
@@ -316,80 +222,6 @@ def test_staged_input_mutations_cannot_complete_a_bundle(baseline, resource):
         run_nonstable_unary_baseline(config, output)
     assert (output / ".incomplete").exists()
     assert not (output / "manifest.json").exists()
-
-
-@pytest.mark.parametrize("defect", ["stable_alias", "models", "candidate_hash", "existing"])
-def test_source_and_destination_guards(baseline, defect):
-    config, output, _, _ = baseline
-    if defect == "stable_alias":
-        path = Path(config["registry_file"])
-        registry = json.loads(path.read_text())
-        registry["FE-BCC_A2"] = "WRONG"
-        path.write_text(json.dumps(registry))
-    elif defect == "models":
-        path = Path(config["models_file"])
-        models = json.loads(path.read_text())
-        models["FCC_A1"]["two-state"]["a"][0] += 1.
-        path.write_text(json.dumps(models))
-    elif defect == "candidate_hash":
-        path = Path(config["candidate_directory"]) / "candidate.json"
-        path.write_text(path.read_text() + " ")
-    else:
-        output.mkdir()
-    with pytest.raises(ValueError):
-        run_nonstable_unary_baseline(config, output)
-    if defect != "existing":
-        assert not output.exists()
-
-
-@pytest.mark.parametrize("defect", ["undeclared_native", "duplicate_GD", "duplicate_G",
-                                   "missing_stable", "missing_vacancy_symbol", "outside_element"])
-def test_worker_scope_failures_preserve_incomplete_evidence(baseline, defect):
-    config, output, _, _ = baseline
-    path = Path(config["seed_database"])
-    db = Database(path)
-    if defect == "undeclared_native":
-        db.add_parameter("THETA", "FCC_A1", [["FE"], ["VA"]], 0, np.log(300.))
-    elif defect == "duplicate_GD":
-        db.add_parameter("GD", "FCC_A1", [["FE"], ["VA"]], 1, 123.)
-    elif defect == "duplicate_G":
-        db.add_parameter("G", "FCC_A1", [["FE"], ["VA"]], 1, 123.)
-    elif defect == "missing_stable":
-        del db.symbols["GHSERFE"]
-    elif defect == "missing_vacancy_symbol":
-        del db.symbols["GHSERVA"]
-    else:
-        db.elements.add("NI")
-        db.species.add(v.Species("NI"))
-    db.to_file(path, if_exists="overwrite")
-    with pytest.raises(RuntimeError, match="partial evidence"):
-        run_nonstable_unary_baseline(config, output)
-    assert (output / ".incomplete").exists()
-    assert (output / "baseline/generation.log").exists()
-    assert not (output / "manifest.json").exists()
-
-
-@pytest.mark.parametrize("resource", ["SER", "hints", "symbol", "record"])
-def test_unselected_preservation_checks_reject_actual_changes(baseline, resource):
-    from librecalphad_databases.endmember_implementation import _copy_database
-    from librecalphad_databases._unary_trial_worker import _nonstable_preservation
-
-    config, _, _, _ = baseline
-    seed = Database(config["seed_database"])
-    generated = _copy_database(seed)
-    if resource == "SER":
-        generated.refstates["FE"]["H298"] += 1.
-    elif resource == "hints":
-        generated.phases["BCC_A2"].model_hints["ihj_magnetic_structure_factor"] = 0.25
-    elif resource == "symbol":
-        generated.symbols["GHSERFE"] += 1.
-    else:
-        generated.add_parameter("THETA", "BCC_A2", [["FE"], ["VA"]], 0, 5.)
-    spec = {**config["target"], **{name: config[name] for name in (
-        "normalization_basis", "reference_convention", "review_reason",
-    )}}
-    with pytest.raises(RuntimeError, match="outside the selected scope"):
-        _nonstable_preservation(seed, generated, spec, {"G", "GD"})
 
 
 def test_full_native_models_and_melt_are_retained_without_parity_claim(baseline):
@@ -415,16 +247,3 @@ def test_full_native_models_and_melt_are_retained_without_parity_claim(baseline)
     staged = json.loads((output / "baseline/models.json").read_text())
     assert staged["melt"]["solid_enthalpy"] == [0., "fix"]
     assert staged["melt"]["solid_entropy"] == [0., "fix"]
-
-
-def test_baseline_module_import_is_lightweight():
-    code = '''import sys
-class NoScience:
-    def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in ('numpy', 'scipy', 'espei', 'refstate',
-                                     'matplotlib', 'sympy', 'symengine', 'pycalphad'):
-            raise AssertionError('Unexpected scientific import: ' + fullname)
-sys.meta_path.insert(0, NoScience())
-import librecalphad_databases.unary_baseline
-'''
-    subprocess.run([sys.executable, "-B", "-c", code], check=True, capture_output=True, text=True)

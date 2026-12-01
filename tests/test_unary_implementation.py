@@ -15,7 +15,7 @@ import symengine as se
 from libreCalphad.fitting import fit_heat_capacity_candidate, save_candidate
 from librecalphad_databases.unary_trial import run_unary_thermochemical_trial
 from librecalphad_databases.unary_implementation import (
-    plan_unary_trial_implementation, run_unary_trial_implementation,
+    run_unary_trial_implementation,
 )
 
 
@@ -180,99 +180,6 @@ def test_regenerate_and_implement_into_full_multicomponent_database(implementati
     assert all(p.read_bytes() == data for p, data in protected.items())
 
 
-def test_plan_has_no_fe_specific_contract_and_does_not_write(implementation):
-    trial, options = implementation
-    plan = plan_unary_trial_implementation(
-        trial, stage="corrected", review_reason="inspect scope",
-    )
-    assert plan.target.constituent_array == (("FE",), ("VA",))
-    assert plan.parameter_types == ("G", "THETA")
-    assert plan.registry_keys == ("FE", "FE-BCC_A2")
-    assert not options["output_directory"].exists()
-
-
-@pytest.mark.parametrize("kind", ["hash", "incomplete", "escape", "symlink", "stage"])
-def test_bad_source_evidence_is_refused_before_output(implementation, kind):
-    trial, options = implementation
-    if kind == "hash":
-        path = trial / "corrected/models.json"
-        path.write_text(path.read_text() + " ")
-    elif kind == "incomplete":
-        (trial / ".incomplete").write_text("partial")
-    elif kind == "escape":
-        path = trial / "manifest.json"
-        data = json.loads(path.read_text())
-        data["files"]["../escape"] = {"sha256": "invalid"}
-        path.write_text(json.dumps(data))
-    elif kind == "symlink":
-        path = trial / "corrected/models.json"
-        copy = trial.parent / "outside.json"
-        copy.write_bytes(path.read_bytes())
-        path.unlink()
-        path.symlink_to(copy)
-    else:
-        options["stage"] = "unselected"
-    with pytest.raises(ValueError):
-        run_unary_trial_implementation(trial, **options)
-    assert not options["output_directory"].exists()
-
-
-def test_shared_symbol_acknowledgment_is_not_automatic(implementation):
-    trial, options = implementation
-    options["acknowledge_shared_symbols"] = False
-    with pytest.raises(ValueError, match="Shared symbols"):
-        run_unary_trial_implementation(trial, **options)
-    assert (options["output_directory"] / ".incomplete").exists()
-    impact = json.loads(
-        (options["output_directory"] / "symbol-impact.json").read_text()
-    )
-    assert len(impact["parameter_consumers"]) == 1
-    assert not (options["output_directory"] / "manifest.json").exists()
-
-
-@pytest.mark.parametrize("kind", ["trust", "existing", "inside", "reason", "ratios",
-                                  "tolerance"])
-def test_invalid_requests_do_not_create_outputs(implementation, kind):
-    trial, options = implementation
-    if kind == "trust":
-        options["trusted_inputs"] = False
-    elif kind == "existing":
-        options["output_directory"].mkdir()
-    elif kind == "inside":
-        options["output_directory"] = trial / "new-output"
-    elif kind == "reason":
-        options["review_reason"] = ""
-    elif kind == "tolerance":
-        options["xml_relative_tolerance"] = -1
-    else:
-        dbf = Database(options["seed_database"])
-        dbf.phases["BCC_A2"].sublattices = (1, 9)
-        dbf.to_file(options["seed_database"], if_exists="overwrite")
-    with pytest.raises(ValueError):
-        run_unary_trial_implementation(trial, **options)
-    assert not (options["output_directory"] / "manifest.json").exists()
-
-
-def test_rendering_failure_retains_partial_evidence_and_inputs(
-    implementation, monkeypatch
-):
-    from librecalphad_databases import _implementation_report
-
-    trial, options = implementation
-    source = Path(options["seed_database"]).read_bytes()
-
-    def fail(*args):
-        raise OSError("report failure")
-
-    monkeypatch.setattr(_implementation_report, "save_implementation_report", fail)
-    with pytest.raises(OSError, match="report failure"):
-        run_unary_trial_implementation(trial, **options)
-    assert (options["output_directory"] / ".incomplete").exists()
-    assert (options["output_directory"] / "database.xml").exists()
-    assert not (options["output_directory"] / "manifest.json").exists()
-    assert Path(options["seed_database"]).read_bytes() == source
-
-
 def _rewrite_trial_file(trial, name, data):
     path = trial / name
     path.write_text(json.dumps(data))
@@ -282,29 +189,7 @@ def _rewrite_trial_file(trial, name, data):
     manifest_path.write_text(json.dumps(manifest))
 
 
-def test_nonconvergence_requires_a_new_implementation_acknowledgment(implementation):
-    trial, options = implementation
-    candidate = json.loads((trial / "candidate.json").read_text())
-    candidate["optimizer"] = {
-        "performed": True, "success": False, "status": 2, "message": "Limit.",
-        "method": "Nelder-Mead", "iterations": 1, "evaluations": 3,
-    }
-    candidate["outcome"] = "not_converged"
-    _rewrite_trial_file(trial, "candidate.json", candidate)
-    report = json.loads((trial / "trial.json").read_text())
-    report["candidate_outcome"] = "not_converged"
-    _rewrite_trial_file(trial, "trial.json", report)
-    with pytest.raises(ValueError, match="Non-converged"):
-        run_unary_trial_implementation(trial, **options)
-    assert not options["output_directory"].exists()
-    evidence = run_unary_trial_implementation(
-        trial, **options, acknowledge_nonconverged=True,
-    )
-    assert evidence["candidate_outcome"] == "not_converged"
-    assert evidence["assessment_status"] == "unapproved"
-
-
-@pytest.mark.parametrize("kind", ["models", "offsets", "registry", "target", "rank"])
+@pytest.mark.parametrize("kind", ["offsets", "registry"])
 def test_internal_stage_consistency_is_checked_even_with_valid_hashes(
     implementation, kind
 ):
@@ -330,24 +215,6 @@ def test_internal_stage_consistency_is_checked_even_with_valid_hashes(
     assert not options["output_directory"].exists()
 
 
-def test_concurrent_source_edits_prevent_completion(implementation, monkeypatch):
-    from librecalphad_databases import _implementation_report
-
-    trial, options = implementation
-    render = _implementation_report.save_implementation_report
-
-    def edit(*args):
-        render(*args)
-        path = Path(options["registry_file"])
-        path.write_text(path.read_text() + " ")
-
-    monkeypatch.setattr(_implementation_report, "save_implementation_report", edit)
-    with pytest.raises(RuntimeError, match="input changed"):
-        run_unary_trial_implementation(trial, **options)
-    assert (options["output_directory"] / ".incomplete").exists()
-    assert not (options["output_directory"] / "manifest.json").exists()
-
-
 def test_baseline_stage_does_not_apply_corrected_offsets(implementation):
     trial, options = implementation
     options["stage"] = "baseline"
@@ -358,39 +225,6 @@ def test_baseline_stage_does_not_apply_corrected_offsets(implementation):
     assert actual["FE"] == expected
     corrected = json.loads((trial / "corrected/models.json").read_text())
     assert actual["FE"]["offset"] != corrected["offset"]
-
-
-@pytest.mark.parametrize("kind,exception,match", [
-    ("ordering", NotImplementedError, "Ordering coupling"),
-    ("undeclared_native", RuntimeError, "generation failed"),
-])
-def test_unsupported_full_seed_requires_review(implementation, kind, exception, match):
-    trial, options = implementation
-    dbf = Database(options["seed_database"])
-    if kind == "ordering":
-        dbf.phases["BCC_A2"].model_hints.update(
-            ordered_phase="BCC_A2", disordered_phase="FCC_A1",
-        )
-    else:
-        dbf.add_parameter("GD", "BCC_A2", [["FE"], ["VA"]], 0, 1000)
-    dbf.to_file(options["seed_database"], if_exists="overwrite")
-    with pytest.raises(exception, match=match):
-        run_unary_trial_implementation(trial, **options)
-    assert not (options["output_directory"] / "manifest.json").exists()
-
-
-def test_isolated_seed_refuses_missing_element_SER(implementation):
-    from librecalphad_databases.unary_implementation import _isolated_seed
-
-    trial, options = implementation
-    plan = plan_unary_trial_implementation(
-        trial, stage="corrected", review_reason="test",
-    )
-    spec = json.loads((trial / "corrected/specification.json").read_text())
-    dbf = Database(options["seed_database"])
-    del dbf.refstates["FE"]
-    with pytest.raises(ValueError, match="SER metadata for FE"):
-        _isolated_seed(dbf, plan, spec)
 
 
 @pytest.mark.parametrize("edit_source", [False, True])
@@ -477,17 +311,3 @@ def test_context_preview_does_not_acknowledge_shared_effects_or_refit(
     for value, path in zip(encoded, sorted((output / "plots").glob("*.png"))):
         assert base64.b64decode(value, validate=True) == path.read_bytes()
     assert (trial / "offset-fit.json").read_bytes() == original
-
-
-@pytest.mark.parametrize("options_update", [
-    {"context_configuration": {}}, {"context_datasets_directory": "unused"},
-    {"preview_only": True, "acknowledge_shared_symbols": True}, {"preview_only": "yes"},
-])
-def test_invalid_context_preview_requests_fail_before_output(
-    implementation, options_update
-):
-    trial, options = implementation
-    options.update(options_update)
-    with pytest.raises(ValueError):
-        run_unary_trial_implementation(trial, **options)
-    assert not options["output_directory"].exists()

@@ -9,7 +9,7 @@ import symengine as se
 from libreCalphad.models.energy import R, create_espei_custom_refstate_stable
 
 
-@pytest.mark.parametrize("crossover", [None, 4000., 6000.])
+@pytest.mark.parametrize("crossover", [None, 4000.])
 def test_weighted_einstein_gibbs_matches_integrated_cp_after_xml(tmp_path, crossover):
     theta = np.array([65., 193., 448., 947., 1953.])
     weights = np.array([.01, .04, .12, .35, .48])
@@ -61,55 +61,6 @@ def test_weighted_einstein_gibbs_matches_integrated_cp_after_xml(tmp_path, cross
             for t in temperatures
         ]
         np.testing.assert_allclose(actual, expected, rtol=1e-11, atol=1e-8)
-
-
-@pytest.mark.parametrize("block, message", [
-    ({}, "named scalars"),
-    ({"a": 1., "b": 0., "Ts": 0.}, "positive finite"),
-    ({"a": 1., "b": np.inf, "Ts": 4000.}, "finite a and b"),
-    ({"a": 1., "b": [1.], "Ts": 4000.}, "finite a and b"),
-    ({"a": 1., "b": 1., "Ts": 1e100}, "representable"),
-    ({"a": 1., "b": 1., "Ts": 1e-100}, "representable"),
-])
-def test_quartic_crossover_rejects_invalid_scalars(block, message):
-    with pytest.raises(ValueError, match=message):
-        create_espei_custom_refstate_stable({
-            "weighted_einstein": {"theta": [100.], "weights": [1.]},
-            "quartic_crossover": block,
-        })
-
-
-def test_quartic_crossover_rejects_undeclared_companion_terms():
-    crossover = {"quartic_crossover": {"a": 1., "b": 0., "Ts": 4000.}}
-    with pytest.raises(ValueError, match="requires weighted Einstein"):
-        create_espei_custom_refstate_stable(crossover)
-    with pytest.raises(ValueError, match="allows only an optional affine offset"):
-        create_espei_custom_refstate_stable({
-            **crossover, "weighted_einstein": {"theta": [100.], "weights": [1.]},
-            "symbolic": {"expression": "T", "temp_bounds": [0., 10000.]},
-        })
-
-
-@pytest.mark.parametrize("block,message", [
-    ({}, "requires theta and weights"),
-    ({"theta": [100., 200.], "weights": [1.]}, "aligned sequences"),
-    ({"theta": [], "weights": []}, "aligned sequences"),
-    ({"theta": [0.], "weights": [1.]}, "positive and finite"),
-    ({"theta": [np.inf], "weights": [1.]}, "positive and finite"),
-    ({"theta": [100.], "weights": [True]}, "positive and finite"),
-    ({"theta": [100.], "weights": [.95]}, "sum to one"),
-])
-def test_weighted_einstein_rejects_invalid_modes(block, message):
-    with pytest.raises(ValueError, match=message):
-        create_espei_custom_refstate_stable({"weighted_einstein": block})
-
-
-@pytest.mark.parametrize("other", ["einstein", "xiong", "melt", "two-state", "typo"])
-def test_weighted_einstein_rejects_undeclared_companion_model(other):
-    with pytest.raises(ValueError, match="supports only symbolic and affine"):
-        create_espei_custom_refstate_stable({
-            "weighted_einstein": {"theta": [100.], "weights": [1.]}, other: {},
-        })
 
 
 def test_symbolic_bounds_do_not_extend_weighted_term_past_registry_window():

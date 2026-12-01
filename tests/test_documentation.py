@@ -8,6 +8,7 @@ import pytest
 
 @pytest.mark.parametrize("relative", [
     "README.md", "AGENTS.md", "docs/fe-candidate-driver.md",
+    "docs/database-testing.md",
     "docs/thermochemical-trials.md", "docs/endmember-implementation.md",
     "docs/nonstable-unary-baselines.md",
     "docs/endmember-integration.md", "docs/endmember-export-audit.md",

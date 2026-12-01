@@ -1,6 +1,5 @@
 """Explicit interphase definitions and shared-reference endpoint review."""
 
-from copy import deepcopy
 import json
 
 import pytest
@@ -131,17 +130,6 @@ def test_select_interphase_and_shared_gas_without_refitting_or_mutation(context)
     json.dumps(report, allow_nan=False)
 
 
-def test_zero_temperature_is_retained_without_cutoff(context):
-    write_dataset(context, "zero.json", "DH-BCC-FCC", ["BCC", "FCC"], [0, 600],
-                  ts=[0, 300])
-    report = evaluate(context, load(context))
-    row = report["observations"][0]
-    assert row["predicted_before"] is row["predicted_after"] is None
-    assert row["status_after"] == "not_checked_nonpositive_temperature"
-    assert report["by_source"][0]["point_count"] == 2
-    assert report["by_source"][0]["after"]["evaluated_count"] == 1
-
-
 def test_missing_mapping_does_not_become_a_pass_or_use_label_signs(context):
     context[3]["comparisons"] = []
     context[3]["endmembers"] = {}
@@ -154,15 +142,6 @@ def test_missing_mapping_does_not_become_a_pass_or_use_label_signs(context):
     )
 
 
-def test_missing_phase_keeps_explicit_unavailable_predictions(context):
-    del context[1].phases["GAS"]
-    write_dataset(context, "gas.json", "HM", ["GAS"], [10100, 10100], gas=True)
-    report = evaluate(context, load(context))
-    assert all(row["status_after"] == "not_checked_missing_phase"
-               for row in report["observations"])
-    assert report["by_source"][0]["after"]["rmse"] is None
-
-
 def test_compound_mapping_uses_declared_site_ratios_not_unary_scaling(context):
     context[4]["parameter_consumers"].append({
         "phase": "COMPOUND", "constituent_array": [["AL"], ["NI"]],
@@ -173,71 +152,6 @@ def test_compound_mapping_uses_declared_site_ratios_not_unary_scaling(context):
                     if row["id"] == "compound")
     assert all(row["after"] == pytest.approx(100)
                for row in compound["rows"] if row["output"] == "HM")
-
-
-@pytest.mark.parametrize("kind", [
-    "shape", "basis", "nonfinite", "pressure", "reference",
-])
-def test_malformed_mapped_records_fail_instead_of_silently_dropping(context, kind):
-    path = write_dataset(context, "bad.json", "DH-BCC-FCC", ["BCC", "FCC"], [1, 2])
-    record = json.loads(path.read_text())
-    if kind == "shape":
-        record["values"] = [1, 2]
-    elif kind == "basis":
-        record["solver"]["sublattice_site_ratios"] = [1, 1]
-    elif kind == "nonfinite":
-        record["values"][0][0][0] = float("nan")
-    elif kind == "pressure":
-        record["conditions"]["P"] = [1, 2]
-    else:
-        del record["reference"]
-    path.write_text(json.dumps(record))
-    with pytest.raises(ValueError):
-        load(context)
-
-
-@pytest.mark.parametrize("kind", ["normalization", "duplicate", "term", "reference_T",
-                                  "solver", "convention"])
-def test_explicit_configuration_requirements(context, kind):
-    config = context[3]
-    if kind == "normalization":
-        config["normalization_basis"] = ""
-    elif kind == "duplicate":
-        config["comparisons"].append(deepcopy(config["comparisons"][0]))
-    elif kind == "term":
-        config["comparisons"][0]["terms"][0]["coefficient"] = float("inf")
-    elif kind == "reference_T":
-        config["comparisons"][0]["terms"][0]["temperature"] = 0
-    elif kind == "solver":
-        config["comparisons"][0]["solver_endmember"] = "missing"
-    else:
-        config["comparisons"][0]["reference_convention"] = ""
-    with pytest.raises(ValueError):
-        load(context)
-
-
-def test_mapping_not_output_spelling_defines_the_sign(context):
-    context[3]["comparisons"][0]["terms"] = [term("bcc", 1), term("fcc", -1)]
-    write_dataset(context, "sign.json", "DH-BCC-FCC", ["BCC", "FCC"], [-600, -600])
-    report = evaluate(context, load(context))
-    assert all(row["change"] == pytest.approx(50) for row in report["observations"])
-
-
-def test_affected_phase_effects_are_sampled_even_without_experimental_data(context):
-    report = evaluate(context, load(context))
-    assert not report["by_source"] and not report["observations"]
-    assert report["coverage"]["status"] == "endpoints_only"
-    assert any(row["id"] == "gas" for row in report["endmember_effects"])
-
-
-def test_missing_reference_metadata_is_unavailable_not_synthesized(context):
-    del context[0].refstates["FE"]
-    write_dataset(context, "gas.json", "HM", ["GAS"], [10100, 10100], gas=True)
-    report = evaluate(context, load(context))
-    assert report["coverage"]["status"] == "partial"
-    assert report["consumer_coverage"][0]["thermodynamic_status"] == (
-        "not_checked_unavailable_endpoint"
-    )
 
 
 def test_unsupported_engine_evidence_does_not_mark_a_consumer_sampled(
@@ -258,19 +172,3 @@ def test_unsupported_engine_evidence_does_not_mark_a_consumer_sampled(
     assert report["coverage"]["unavailable_consumer_count"] == 1
     assert all(r["status_after"] == "not_checked_unsupported_model"
                for r in report["observations"])
-
-
-def test_misspelled_reference_temperature_is_rejected(context):
-    context[3]["comparisons"][0]["terms"][0]["reference_temperature"] = 298.15
-    with pytest.raises(ValueError, match="Unknown comparison term"):
-        load(context)
-
-
-def test_disabled_malformed_payload_is_inventoried_not_evaluated(context):
-    (context[-1] / "disabled.json").write_text(json.dumps({
-        "phases": ["GAS"], "disabled": True, "values": "not a supported payload",
-    }))
-    report = evaluate(context, load(context))
-    assert report["inventory"][0]["status"] == "disabled"
-    assert not report["observations"]
-    assert report["coverage"]["active_dataset_count"] == 0

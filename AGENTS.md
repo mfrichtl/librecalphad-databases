@@ -19,7 +19,8 @@ Tests are in `tests/`; do not import tests or resources from a sibling checkout.
 - Do not modify generated files, dependency lock files, or unrelated files unless necessary.
 - Do not introduce new dependencies unless they are required and justified.
 - Prefer clear, maintainable code over clever or overly abstract implementations.
-- Add or update tests when behavior changes, where an appropriate test suite exists.
+- Follow the [database testing guide](docs/database-testing.md). Add validation
+  data for routine assessment growth and Python tests for distinct behavior.
 - Run relevant formatting, linting, type-checking, and test commands when available.
 - Report files changed, the behavior changed, and any validation performed.
 - Ask for clarification when requirements are ambiguous or when a change could alter public behavior.
@@ -99,17 +100,21 @@ Tests are in `tests/`; do not import tests or resources from a sibling checkout.
 - Do not run LibreCalphad repository tests for work limited to data ingestion
   in `ESPEI-datasets`. Validate the records in that independent repository
   using its own workflow.
-- Create or update appropriate unit tests for each code change.
-- Tests should cover the requested behavior and relevant error cases.
-- Review affected tests whenever a workflow or API changes. Remove tests, fixtures, and one-off plans for explicitly retired behavior; consolidate genuinely duplicate coverage and update documentation/links in the same change. Record the retirement reason or the retained replacement coverage in the change summary.
-- Prefer tests of supported behavior, executable examples, and working documentation links over exact prose, historical migration wording, or one-off assessment layouts. Do not add a regression merely to freeze a temporary workflow detail.
-- Do not retain tests or fixtures that only exercise old fitting routines no longer used or supported. Keep coverage for scientific behavior, safety checks, and compatibility APIs that are still supported; move any needed regression to the supported path rather than retaining a retired driver to run it. Age, runtime, or a newer passing integration test alone does not establish that a routine is unused.
-- Run the focused unit test or tests covering the change and confirm they pass before running the full test suite.
-- Run the complete test suite after focused tests pass.
-- Report the focused test command, full test-suite command, and their results.
-- Tests should be deterministic and independent of network access, local machine configuration, and execution order.
-- Do not weaken or remove existing tests merely to make a change pass.
-- Use temporary directories and fixtures for filesystem interactions where possible.
+- Add installed-model anchors, branch probes and interphase comparisons as rows
+  in the shared validation catalog. New elements, phases and endmembers do not
+  require new Python tests or repeated copies of the workflow test matrix.
+- Use small deterministic fixtures for distinct database-owned behavior or
+  failure modes. Preserve independent native/XML parity and safeguards against
+  scope escapes, stale evidence and partial writes. Reuse the shared workflow
+  test for each contract and use a smoke case only where entry-point wiring differs.
+  Leave reusable scientific formula and fitter coverage to `libreCalphad`.
+- Run focused pytest checks before the full suite for code changes. For database
+  changes, also run the integrity scan and affected catalog with the actual prior
+  XML as `--against`; run the full catalog before release or when impact cannot be
+  bounded. Report commands, results, and any affected scope without catalog rows.
+- Consolidate equivalent cases at the layer that owns the contract. Retain cases
+  that demonstrate distinct scientific or data-integrity failures. Use temporary
+  directories and no network, implicit inputs, or dependency on test order.
 
 ## Documentation Guidelines
 

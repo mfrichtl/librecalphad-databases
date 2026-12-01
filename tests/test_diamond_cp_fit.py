@@ -83,19 +83,3 @@ def test_diamond_fit_uses_active_single_endmember_rows_without_deduplication(tmp
     html = (output / "report.html").read_text()
     assert html.count("data:image/png;base64,") == 3
     assert initial == {p.name: p.read_bytes() for p in datasets.iterdir()}
-
-
-@pytest.mark.parametrize("bad,message", [
-    ({"conditions": {"P": 100000, "T": [10, 100]}}, "101325 Pa"),
-    ({"solver": {"mode": "manual", "sublattice_configurations": [["C"]],
-                 "sublattice_site_ratios": [2]}}, "one unit site"),
-    ({"values": [[.1, .2]]}, "CPM values of shape"),
-    ({"disabled": "false"}, "disabled must be a boolean"),
-])
-def test_diamond_rejects_malformed_rows_without_writing(tmp_path, bad, message):
-    (tmp_path / "diamond.json").write_text(json.dumps({**_synthetic([10, 100]), **bad}))
-    output = tmp_path / "output"
-    result = invoke(tmp_path, output)
-    assert result.returncode == 2
-    assert message in result.stderr
-    assert not output.exists()

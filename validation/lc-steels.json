@@ -1,0 +1,93 @@
+{
+  "required_phases": ["BCC_A2", "FCC_A1", "LIQUID"],
+  "states": {
+    "gas-c": {"phase": "GAS", "components": ["C"], "sublattices": [{"C": 1}]},
+    "gas-fe": {"phase": "GAS", "components": ["FE"], "sublattices": [{"FE": 1}]},
+    "liquid-fe": {"phase": "LIQUID", "components": ["FE"], "sublattices": [{"FE": 1}]},
+    "graphite": {"phase": "GRAPHITE_A9", "components": ["C"], "sublattices": [{"C": 1}]},
+    "diamond": {"phase": "DIAMOND_A4", "components": ["C"], "sublattices": [{"C": 1}]},
+    "liquid-c": {"phase": "LIQUID", "components": ["C"], "sublattices": [{"C": 1}]}
+  },
+  "checks": {
+    "carbon gas formation enthalpy": {
+      "source": "ESPEI-datasets: datasets/1-unary/C/non-equilibrium-thermochemical/GAS/HM_FORM/C-HM_FORM-GAS-ATcT-v1.228-298.15K.json",
+      "property": "HM", "T": 298.15, "P": 101325, "terms": {"gas-c": 1, "graphite": -1},
+      "expected": 716855.0, "atol": 1e-8
+    },
+    "carbon gas room-temperature entropy": {
+      "source": "ESPEI-datasets: datasets/1-unary/C/non-equilibrium-thermochemical/GAS/SM/C-SM-GAS-Chase1998.json",
+      "property": "SM", "T": 298.15, "P": 101325, "terms": {"gas-c": 1},
+      "expected": 158.100, "atol": 1e-9
+    },
+    "carbon gas room-temperature Cp": {
+      "source": "LC-steels_validation/C/README.md#installed-monatomic-carbon-gas; installed model prediction",
+      "property": "CPM", "T": 298.15, "P": 101325, "terms": {"gas-c": 1},
+      "expected": 20.83865979, "atol": 1e-8
+    },
+    "Fe liquid–gas Gibbs crossing": {
+      "source": "ESPEI-datasets: datasets/1-unary/Fe/equilibrium-thermochemical/FE-GM_VAP-LIQUID-GAS-JANAF-Fe003.json",
+      "property": "GM", "T": 3133.345, "P": 101325, "terms": {"gas-fe": 1, "liquid-fe": -1},
+      "expected": 0.0, "atol": 1e-6
+    },
+    "Fe latent heat of vaporization": {
+      "source": "ESPEI-datasets: datasets/1-unary/Fe/equilibrium-thermochemical/FE-HM_VAP-LIQUID-GAS-JANAF-Fe003.json",
+      "property": "HM", "T": 3133.345, "P": 101325, "terms": {"gas-fe": 1, "liquid-fe": -1},
+      "expected": 349585.0, "atol": 1e-6
+    },
+    "Fe gas high-temperature Cp": {
+      "source": "LC-steels_validation/FE/README.md#installed-neutral-fe-i-partition-sum; installed model prediction",
+      "property": "CPM", "T": 6000, "P": 101325, "terms": {"gas-fe": 1},
+      "expected": 38.21695346580427, "atol": 1e-8
+    },
+    "graphite enthalpy reference": {
+      "source": "LC-steels_validation/C/README.md#installed-graphite-reference; installed reference convention",
+      "property": "HM", "T": 298.15, "P": 101325, "terms": {"graphite": 1},
+      "expected": 0.0, "atol": 1e-8
+    },
+    "graphite room-temperature entropy": {
+      "source": "LC-steels_validation/C/README.md#installed-graphite-reference; installed model prediction",
+      "property": "SM", "T": 298.15, "P": 101325, "terms": {"graphite": 1},
+      "expected": 5.721944206573336, "atol": 1e-10
+    },
+    "graphite low-temperature entropy": {
+      "source": "LC-steels_validation/C/README.md#installed-graphite-reference; installed model limit check",
+      "property": "SM", "T": 0.001, "P": 101325, "terms": {"graphite": 1},
+      "expected": 0.0, "atol": 1e-6
+    },
+    "graphite low-temperature enthalpy relative to 298.15 K": {
+      "source": "LC-steels_validation/C/README.md#installed-graphite-reference; installed model prediction",
+      "property": "HM", "T": 0.001, "P": 101325, "terms": {"graphite": 1},
+      "expected": -1051.9904805591832, "atol": 1e-8
+    },
+    "graphite high-temperature Cp": {
+      "source": "LC-steels_validation/C/README.md#installed-graphite-reference; installed model prediction",
+      "property": "CPM", "T": 6000, "P": 101325, "terms": {"graphite": 1},
+      "expected": 29.853364970364883, "atol": 1e-10
+    },
+    "diamond formation Gibbs energy": {
+      "source": "LC-steels_validation/C/README.md#installed-diamond-reference; installed model prediction",
+      "property": "GM", "T": 298.15, "P": 101325, "terms": {"diamond": 1, "graphite": -1},
+      "expected": 2903.448363548712, "atol": 1e-8
+    },
+    "diamond formation enthalpy": {
+      "source": "ESPEI-datasets: datasets/1-unary/C/non-equilibrium-thermochemical/DIAMOND_A4/HM_FORM/C-HM_FORM-DIAMOND_A4-Wagman1968.json",
+      "property": "HM", "T": 298.15, "P": 101325, "terms": {"diamond": 1, "graphite": -1},
+      "expected": 1896.6072, "atol": 1e-8
+    },
+    "diamond room-temperature Cp": {
+      "source": "LC-steels_validation/C/README.md#installed-diamond-reference; installed model prediction",
+      "property": "CPM", "T": 298.15, "P": 101325, "terms": {"diamond": 1},
+      "expected": 6.1452554172539, "atol": 1e-10
+    },
+    "carbon liquid above graphite Gibbs before crossing": {
+      "source": "LC-steels_validation/C/README.md#installed-liquid-reference; installed pairwise crossing bracket",
+      "property": "GM", "T": 4795.04, "P": 101325, "terms": {"liquid-c": 1, "graphite": -1},
+      "above": 0.0
+    },
+    "carbon liquid below graphite Gibbs after crossing": {
+      "source": "LC-steels_validation/C/README.md#installed-liquid-reference; installed pairwise crossing bracket",
+      "property": "GM", "T": 4795.06, "P": 101325, "terms": {"liquid-c": 1, "graphite": -1},
+      "below": 0.0
+    }
+  }
+}

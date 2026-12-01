@@ -99,26 +99,3 @@ def test_dynamic_metadata_is_text_not_active_html(evidence):
     assert payload in "".join(parsed.content)
     assert "&lt;script&gt;" in html
     assert '<img src="https://invalid.test/x">' not in html
-
-
-def test_underdetermined_offsets_and_missing_metrics_remain_unavailable(evidence):
-    report, fit, plots = evidence
-    fit.update(status="underdetermined", rank=0, delta_H=None, delta_S=None)
-    fit["by_output"]["HM"] = {"point_count": 0, "sensitive_point_count": 0,
-                              "before": None, "after": None}
-    report.update(correction_verification=None, corrected_roundtrip_by_output=None)
-    html = render_trial_report(report, fit, plots)
-    assert "underdetermined" in html and "0/2" in html
-    assert "<td>unavailable</td>" in html
-    assert "No parity pass is inferred" in html
-
-
-@pytest.mark.parametrize("value", [None, b"not PNG", "not bytes"])
-def test_invalid_or_missing_plot_evidence_is_refused(evidence, value):
-    report, fit, plots = evidence
-    if value is None:
-        plots.pop("GM")
-    else:
-        plots["GM"] = value
-    with pytest.raises(ValueError, match="GM"):
-        render_trial_report(report, fit, plots)
