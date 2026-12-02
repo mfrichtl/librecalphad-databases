@@ -102,6 +102,25 @@ themselves imply a calibrated statistical likelihood.
   is neither a proven optimum nor evidence of posterior convergence, and
   short-run draw ranges are descriptive.
 
+### Compare alternative liquid models
+
+For a pair-approximation modified quasichemical liquid, compare against a
+refitted conventional liquid with the same effective pure endmember
+Gibbs functions and a comparable parameter budget. Keep a separate
+comparison to the existing liquid when it includes fixed alloy-state
+contributions that are not part of the matched unary interpolation.
+Keep source weights and withheld invariants identical across the refits.
+Record the chosen coordination numbers and exchange-energy convention.
+
+Evaluate the liquid at equilibrated internal pair populations at each
+bulk composition. Compare the resulting Gibbs energy, chemical
+potentials and common-tangent endpoints against equilibria from the
+reloaded native XML. A one-species spectator sublattice in the `SUBG`
+model can represent binary pairs; verify the reduction and unary limits
+before using it with other system definitions. Verify phase topology and
+report both computational cost and the effect on competing data blocks.
+Binary fit quality does not validate multicomponent interpolation.
+
 ## Validate the export and report the next experiment
 
 Reload the detached database and check fitted properties and reference
