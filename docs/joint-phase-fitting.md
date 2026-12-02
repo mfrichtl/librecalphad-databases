@@ -145,6 +145,9 @@ including any reentrant solid phase. Agreement between the tangent and the
 exported model verifies the calculation, not the high-temperature phase
 assemblage.
 
+See the [Fe–C assessment checklist](../librecalphad_databases/LC-steels_validation/C-FE/README.md)
+for the condensed-phase priority and deferred vapor work.
+
 ## Validate the export and report the next experiment
 
 Reload the detached database and check fitted properties and reference
@@ -156,6 +159,19 @@ condensed calculation with both carbon phases. A suppressed-phase diagram
 does not establish unrestricted topology. Check invariant temperatures,
 endpoints, and common tangents; distinguish numerical checks from comparisons
 against experimental or evaluated evidence.
+
+Pair the full-range diagram with labeled detail panes wherever a small,
+data-rich region is compressed enough to hide the phase boundaries or
+overlap the experimental points. Choose temperature and composition limits
+that show the measured series and the adjoining boundaries, and mark the
+zoom window on the overview. In Fe–C, show the dilute, low-temperature,
+Fe-rich `BCC_A2` field and its measured solvus endpoints. Label the axes,
+units, pressure, and phase scope in each pane. Use the same reloaded export,
+phase selection, and source markers as in the corresponding overview; if
+the overview calculation is too coarse for the zoom, recalculate on a
+finer local grid. Show calculated boundaries as lines and measured
+endpoints as unconnected points, and embed the detail panes in the
+standalone report.
 
 Publish a standalone HTML report with embedded figures, the exact fitted
 and baseline equations, weights, data and residual tables, and the diagrams.
