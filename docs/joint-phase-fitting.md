@@ -121,6 +121,30 @@ before using it with other system definitions. Verify phase topology and
 report both computational cost and the effect on competing data blocks.
 Binary fit quality does not validate multicomponent interpolation.
 
+### Extend an MQM assessment to vapor
+
+For a first Fe–C vapor trial, carry over the reviewed monatomic Fe and C
+gas references and declare their standard pressure. Encode the ideal-gas
+`RT ln(P/P°)` term once per atom in the detached XML. Check unary reference
+and pressure parity as well as both chemical potentials in the gas solution.
+This model covers neutral atoms only; carbon cluster vapor requires a
+separate species assessment.
+
+For Ueda's effusion series, use the Fe partial-pressure ratio relative to
+pure liquid Fe at the same temperature. The gas standard state cancels
+inside the logarithmic ratio. Reuse the existing activity observations
+and weights exactly once; the chamber pressure is a method condition.
+Test residual parity at shared coefficients before interpreting an ESPEI
+refit. Pure-element calibration anchors are reference checks; independent
+alloy partial pressures are needed to validate absolute predictions.
+
+Report phase-restricted vaporization tangents separately from the native
+unrestricted phase field at each pressure. Keep the original condensed
+comparison window visible and label the high-temperature extrapolation,
+including any reentrant solid phase. Agreement between the tangent and the
+exported model verifies the calculation, not the high-temperature phase
+assemblage.
+
 ## Validate the export and report the next experiment
 
 Reload the detached database and check fitted properties and reference
