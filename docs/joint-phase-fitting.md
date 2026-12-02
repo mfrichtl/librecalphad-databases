@@ -82,6 +82,15 @@ themselves imply a calibrated statistical likelihood.
   comparable. Report physical-unit errors on added sources even for arms
   that held them out. Treat withheld observables from the same paper
   separately from independent whole-source validation.
+- **Matched parameter release.** Fit the fixed and free cases on identical
+  rows, weights, starts for all shared parameters, and solver settings.
+  For an affine compound correction use the same temperature pivot in
+  both arms and verify the unchanged heat capacity and the analytical
+  shifts in G, H and S after XML reload. Report changes in withheld
+  invariants and individual data blocks alongside the objective change.
+  Projecting a new parameter's residual sensitivity off the other fitted
+  columns is a local diagnostic; source-balancing scales do not give it
+  an experimental confidence-interval interpretation.
 - **ESPEI MCMC.** Use `EmceeOptimizer` with the verified native and adapted
   *log likelihoods*. Record the prior or zero log prior, sampler and engine
   versions, parameter scales/order, initial walker distribution, seeds,
