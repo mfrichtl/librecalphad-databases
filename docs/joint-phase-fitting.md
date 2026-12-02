@@ -73,6 +73,15 @@ themselves imply a calibrated statistical likelihood.
   Changing the objective and optimizer together does not isolate the
   optimizer's effect. Compare target improvements with activity, solvus
   and held-out errors; a smaller total does not erase a worse source term.
+- **Matched source additions.** To test new data under the same likelihood,
+  start each refit from the same verified deterministic coefficients.
+  Keep existing row groups, weights, and holdouts unchanged. Declare groups
+  for the added data and verify that shared rows retain their effective
+  scales. Score every candidate on each identical row selection before
+  comparing objectives; raw totals from different selections are not
+  comparable. Report physical-unit errors on added sources even for arms
+  that held them out. Treat withheld observables from the same paper
+  separately from independent whole-source validation.
 - **ESPEI MCMC.** Use `EmceeOptimizer` with the verified native and adapted
   *log likelihoods*. Record the prior or zero log prior, sampler and engine
   versions, parameter scales/order, initial walker distribution, seeds,
@@ -151,6 +160,26 @@ bundle, run `python verify.py` for `joint-001` or `python review.py` for
 `joint-002-mcmc` in the original run directory with the recorded environment
 and `PYTHONDONTWRITEBYTECODE=1`. Keep incomplete evidence separate from
 completed candidates.
+
+For `joint-003-liquidus`, copy its matched-fit drivers and archived inputs
+into a new directory as listed in its `README.md`. Use the pinned
+`joint-002-mcmc` deterministic parameters and engine environment:
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1
+touch .incomplete
+python refit.py fit
+python assess.py evaluate
+python assess.py report
+python assess.py verify
+```
+
+Compare the baseline, Chicco–Thorpe-only fit, and combined fit down each
+column of the objective matrix. The Ruer–Goerens liquidus is held out
+only in the first two models. The primary heating arrests and inferred
+eutectic composition comparisons are excluded from all objectives.
+`python assess.py verify` can also check an existing complete bundle
+without rerunning the fits or rewriting the report.
 
 For an amendment, create a **report-only edition** in a new sibling directory.
 Verify the original manifest and report/figure hashes, preserve embedded
