@@ -6,6 +6,44 @@ bundles per phase and fit type; see the shared
 [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention)
 for overrides, promotion, and dependencies.
 
+## Detached BCC Fe-site vacancy trial
+
+[`FE-review-vacancies.py`](FE-review-vacancies.py) adds explicit Fe-site
+vacancies in a disposable `(Fe,Va)₁:(Va)₃` CEF. It uses the two isolated
+formation-enthalpy limits from the validated
+`ESPEI-datasets/datasets/1-unary/Fe/evaluated/FE-VACANCY_FORMATION_H-BCC_A2-DeSchepper1983-table-III.json`
+record. The supplied LC-steels unary BCC Gibbs energy is preserved at full
+Fe occupancy, including its Einstein and Xiong terms. A positive
+empty-lattice energy and one CEF interaction reproduce the dilute defect
+formation energy and penalize near-empty states. A cubic correction to
+formation Gibbs energy connects the ordered and paramagnetic enthalpy limits
+with continuous first and second derivatives at the seed Curie temperature.
+This interpolation is phenomenological; it does not use a fitted
+magnetization curve. Three assumed paramagnetic formation entropies (0, 1.5,
+and 3 times \(R\)) test sensitivity. No calibration or optimization is
+performed.
+
+From the repository root, with the database package and assessment
+dependencies available in the environment:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/FE
+data=../ESPEI-datasets/datasets/1-unary/Fe/evaluated
+PYTHONPATH=. python "$fe/FE-review-vacancies.py" \
+  --seed librecalphad_databases/LC-steels-thermo.xml \
+  --enthalpies "$data/FE-VACANCY_FORMATION_H-BCC_A2-DeSchepper1983-table-III.json" \
+  --output "$fe/vacancies-001"
+```
+
+Choose a fresh output directory. The standalone report documents equations,
+1-bar unary crossings and relaxed thermochemistry over 300–1900 K, native
+XML checks, hashes and replay. The exported BCC Gibbs term embeds the
+fixed occupied magnetic and vibrational energy; the trial does not model
+magnetic properties as a function of vacancy occupancy. The paramagnetic
+α-Fe anchor is extrapolated into δ-Fe, and relaxed BCC heat capacity may
+include effects already implicit in the seed. The outputs are review
+candidates for unary Fe only, with no carbon coupling or binary refit.
+
 ## Installed Fe evidence archives
 
 Each Git-tracked archive preserves the selected Cp/Gibbs pair, its supporting
