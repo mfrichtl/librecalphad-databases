@@ -34,6 +34,8 @@ MARKERS = {
 CP_PANELS = (("alpha", BCC, 795., 1190.), ("gamma", FCC, 1175., 1675.),
              ("delta", BCC, 1685., 1811.))
 MORRIS_SOURCE = "Morris et al. (1966)"
+FERRIER_SOURCE = "Ferrier–Olette (1962)"
+FERRIER_DROP = "Ferrier–Olette figure drop"
 SCHAEFERS_SOURCE = "Schaefers et al. (1995)"
 HTML_STYLE = """body{font:15px/1.55 system-ui;margin:2rem auto;max-width:1120px;padding:0 16px;color:#202431}
 table{border-collapse:collapse;max-width:100%;margin:12px 0;font-size:13px}
@@ -103,11 +105,21 @@ from the 1 bar evaluation. Use a 500 J/mol Fe base scale for each branch
 and the same sqrt(n)/JSON-weight rule as above (n=5 for δ, 14 for liquid).
 These scales balance branches; the paper's regression scatter is not a
 row-wise uncertainty. Both branches are included or held out together.
-The liquid function is fixed; its only adjustable response in this
+In the fixed-liquid arms, its only adjustable response in this
 residual is the very small subtraction at 298 K when kBCC is free:
 ∂ΔH_liq/∂kBCC = (298.15² − 298²)/(2×1500) = 0.0298075 K.
 For Table 3 at 1808 K, ΔH_fus = H_liq(1808) − H_BCC(1808); it is
 derived from these same drops and contributes no separate objective term."""
+FERRIER_EQUATIONS = """
+
+Ferrier–Olette uses H_phase(T, P) − H_BCC(298.15 K, P) in J/mol Fe at the
+reported apparatus pressure P=2666.45 Pa. The occupied G expressions and
+all corrections are pressure-independent. Include relaxed vacancy enthalpy
+where present. Use the same 500 J/mol Fe scale and sqrt(n)/JSON-weight rule
+(n=7 for δ, 15 for liquid). A/B are methods within one acquisition, not
+separate weight groups. The source's derived heats use H_final(T) − H_initial(T);
+neither they nor the excluded 2210.15 K drop contribute to Q. The liquid
+offset is tested through 2109.15 K in the fit; the stability scan is unchanged."""
 MELT_EQUATIONS = """
 
 For the imposed-melt arms only, G_liq = G₀,liq + ΔH_liq − T ΔS_liq.
@@ -119,8 +131,8 @@ This uses the current BCC slope and relaxed δ vacancy contribution
 near-melt liquid range; the stability scan is 300–1900 K at 1 bar.
 Fit ΔH_liq/1000 with bound ±5 in the same TRF objective and ESPEI ensemble
 likelihood. Entropy is derived at every trial. There is no additional
-melt residual. When Morris is held out, ΔH_liq=0 because no training row
-identifies it; ΔS_liq still follows from equality. The BCC-shape-fixed
+melt residual. If there are no training liquid drops, ΔH_liq=0 because
+no training row identifies it; ΔS_liq still follows from equality. The BCC-shape-fixed
 arm also sets kBCC=0. Schaefers uses the same H_liq(T) − H_BCC(298 K)
 comparison as Morris, including undercooled liquid; all its rows and
 the Vollmer fusion and Cp comparisons are unscored.
@@ -285,6 +297,95 @@ def draw_levitation(output, fold, scores, curves, reloaded_curves, temperature):
     return path
 
 
+def draw_ferrier(output, fold, scores, reloaded_curves):
+    figure, axes = plt.subplots(2, 2, figsize=(10.8, 6.3), sharex="col", layout="constrained")
+    overlays = (
+        (fold + "-ferrier-holdout", "joint-b1.5-f1.5", "Morris only, fixed liquid", "#ae4552", "-."),
+        (fold + "-ferrier-holdout", "melt-central", "Morris only, imposed melt", "#16598a", ":"),
+        (fold, "melt-central", "Both sources, imposed melt", "#00776a", "-"),
+    )
+    for column, (phase, branch) in enumerate(((BCC, "delta"), (LIQ, "liquid"))):
+        axis, residual_axis = axes[:, column]
+        for fit_fold, case, title, color, style in overlays:
+            selected = scores_for(scores, fit_fold, case, branch=branch, role=FERRIER_DROP)
+            temperatures = [r["temperature_K"] for r in selected]
+            thermo = reloaded_curves[fit_fold, case]
+            ref = thermo(BCC, selected[0]["reference_temperature_K"])[0][1]
+            for i, ts in enumerate(segmented_grid(min(temperatures), max(temperatures), (1811.,))):
+                axis.plot(ts, [(thermo(phase, t)[0][1] - ref) / 1000 for t in ts],
+                          color=color, linestyle=style, label=title if i == 0 else None)
+            for method, marker in (("A", "^"), ("B", "o")):
+                group = [r for r in selected if r["method"] == method]
+                residual_axis.scatter([r["temperature_K"] for r in group],
+                                      [r["residual"] / 1000 for r in group], color=color, marker=marker, s=23)
+        for method, marker in (("A", "^"), ("B", "o")):
+            group = [r for r in selected if r["method"] == method]
+            axis.scatter([r["temperature_K"] for r in group], [r["observed"] / 1000 for r in group],
+                         color="black", marker=marker, s=23, zorder=4, label=f"Figure series {method}")
+        axis.set_title(f"{branch} / {phase} (phase-constrained)")
+        residual_axis.axhline(0, color="#666666", linewidth=.8)
+        residual_axis.set_xlabel("Temperature (K)")
+    axes[0, 0].set_ylabel("H(T) − Hα(298.15 K) [kJ/mol Fe]")
+    axes[1, 0].set_ylabel("Predicted − observed [kJ/mol Fe]")
+    figure.legend(handles=axes[0, 0].get_legend_handles_labels()[0],
+                  loc="outside upper center", ncols=3, fontsize=8)
+    path = output / f"{fold}-ferrier.png"
+    figure.savefig(path, dpi=145)
+    plt.close(figure)
+    return path
+
+
+def ferrier_summary(folds, cases, scores):
+    summaries, comparisons = [], []
+    names = ("joint-b1.5-f1.5", "melt-vacancy-free", "melt-central", "melt-bcc-fixed", "melt-espei")
+    for fold in folds:
+        for name in names:
+            case = cases[fold, name]
+            selected = scores_for(scores, fold, name)
+            inherited_q = sum(r["Q_term"] for r in selected if r["training"]
+                              and r["source"] not in (MORRIS_SOURCE, FERRIER_SOURCE))
+            for source in (MORRIS_SOURCE, FERRIER_SOURCE):
+                drops = [r for r in selected if r["source"] == source and r["initial"] is None
+                         and r["role"] != "author-excluded liquid drop"]
+                for phase, branch in ((BCC, "delta"), (LIQ, "liquid")):
+                    group = [r for r in drops if r["branch"] == branch]
+                    offset = case.get("liquid_offset", {}).get("delta_H_J_mol")
+                    summaries.append((fold, name, source, branch, "fit" if group[0]["training"] else "held out",
+                                      len(group), numeric(rmse(group), 1),
+                                      numeric(np.mean([r["residual"] for r in group]), 1),
+                                      sum(r["stable_phase_at_T"] == phase for r in group),
+                                      numeric(inherited_q), numeric(offset, 1) if offset is not None else "—"))
+            if name == "melt-central":
+                for row in selected:
+                    if row["source"] == FERRIER_SOURCE and row["role"] != FERRIER_DROP:
+                        comparisons.append((fold, row["role"], row["branch"], numeric(row["temperature_K"], 2),
+                                            numeric(row["observed"], 1), numeric(row["prediction"], 1),
+                                            numeric(row["residual"], 1)))
+    summary = table(("Fold", "Case", "Acquisition", "Branch", "Use", "N", "RMSE", "Mean residual",
+                     "N on stable branch", "Q on inherited solid rows", "ΔH liquid"), summaries)
+    secondary = table(("Fold", "Comparison (melt-central)", "Branch", "T (K)", "Observation",
+                       "Prediction", "Residual"), comparisons)
+    return f"""<h2>Ferrier–Olette refit and reciprocal source holdouts</h2>
+<p>Seven δ and 15 liquid digitized drops, from one acquisition. Series A used sealed
+helium capsules and a thermocouple; B used a blackbody container and a pyrometer.
+The apparatus pressure was 2666.45 Pa, with unknown internal A-capsule pressure.
+Some liquid specimens showed O/N pickup and the markers lack assay assignments.
+The solid relationship to Olette–Ferrier (1959) remains unresolved. The γ regression has
+no individually assigned drop rows here. No temperature-scale correction is applied.</p>
+<p>The unsuffixed folds score both acquisitions. <code>-ferrier-holdout</code> scores
+Morris only (the previous objective); <code>-morris-holdout</code> scores Ferrier–Olette
+only. Each pair retains its high-temperature Cp split. The held-out liquid drops never
+determine the offset for their own fold. Schaefers is always withheld. Enthalpies,
+RMSE and mean residual (predicted minus observed) are in J/mol Fe.</p>
+{summary}
+<p>The 1937 °C marker lies above the 1836 °C end of the fitted source interval and
+was omitted by the authors. Its phase-constrained prediction is extrapolation. The γ→δ
+and fusion heats are reductions at adopted temperatures from the same paper's fitted
+lines, so they are secondary comparisons. None of these three rows contributes to either
+the fit or the drop RMSE. The paper's regression scatter is not point uncertainty.</p>
+{secondary}"""
+
+
 def morris_summary(folds, cases, scores):
     rows = []
     for fold in folds:
@@ -306,7 +407,7 @@ def morris_summary(folds, cases, scores):
                          numeric(transition["T_K"]) + (" (imposed)" if transition.get("imposed") else ""),
                          numeric(fusion["prediction"], 1),
                          numeric(transition["latent_H_J_mol"], 1)))
-    return table(("Fold", "Case", "Q on inherited rows", "δ H RMSE", "Liquid H RMSE",
+    return table(("Fold", "Case", "Q excluding Morris", "δ H RMSE", "Liquid H RMSE",
                   "δ drops outside stable δ (of 5)", "Liquid drops outside stable liquid (of 14)",
                   "Melt T (K)", "ΔH fusion at 1808 K", "ΔH fusion at crossing"), rows)
 
@@ -378,7 +479,9 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
     cases = {(case["fold"], case["name"]): case for case in results["cases"]}
     folds = list(dict.fromkeys(fold for fold, _ in cases))
     main = folds[0]
-    morris_folds = [fold for fold, selection in results["folds"].items() if selection["train_morris"]]
+    morris_folds = [fold for fold, selection in results["folds"].items()
+                    if selection["train_morris"] and not fold.endswith("-ferrier-holdout")]
+    ferrier = results["includes_ferrier"]
     melt = results.get("melt_constraint")
     plot_cases = dict(PLOT_CASES)
     if melt:
@@ -390,6 +493,8 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
                       draw_stability(output, fold, cases, curves, reloaded_curves,
                                      results["XML_checks"], plot_cases)))
     plots.extend(draw_morris(output, fold, scores, curves) for fold in morris_folds)
+    if ferrier:
+        plots.extend(draw_ferrier(output, fold, scores, reloaded_curves) for fold in morris_folds)
     if melt:
         plots.append(draw_levitation(output, main, scores, curves, reloaded_curves, melt["temperature_K"]))
     plots.append(draw_occupancy(output, main, curves, benchmarks))
@@ -399,7 +504,7 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
         initial = cases[fold, "vacancy-free"]
         central = cases[fold, "joint-b1.5-f1.5"]
         fixed = cases[fold, "fixed-b1.5-f1.5"]
-        held = hot[fold.removesuffix("-morris-holdout")]
+        held = hot[fold.removesuffix("-morris-holdout").removesuffix("-ferrier-holdout")]
         delta = lambda name: rmse(scores_for(scores, fold, name, branch="delta", property="CPM", source=held))
         gamma = lambda name: rmse(scores_for(scores, fold, name, branch="gamma", property="CPM", source=held))
         leading.append((fold, held, numeric(initial["Q"]), numeric(fixed["Q"]), numeric(central["Q"]),
@@ -460,14 +565,16 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
                                                     file=row["file"], index=row["index"])]
             constrained = constrained_rows.get((row["file"], row["index"]))
             offset_residual = (numeric(constrained["residual"]), constrained["stable_phase_at_T"]) if melt else ()
+            method = (row["method"] or "—", row["pressure_Pa"] or "—") if ferrier else ()
             data_rows.append((fold, f"{row['file']} #{row['index']}", row["branch"],
-                              row["property"], numeric(row["temperature_K"]), numeric(row["observed"]),
+                              row["property"], *method, numeric(row["temperature_K"]), numeric(row["observed"]),
                               numeric(match["residual"]), numeric(row["residual"]), row["stable_phase_at_T"],
                               *offset_residual,
                               numeric(row["sigma_effective"]) if row["training"] else "—",
                               (constrained or row)["role"] if not row["training"] else "fit"))
     offset_columns = ("Imposed-melt residual", "Stable phase in imposed-melt model") if melt else ()
-    data_table = table(("Fold", "Dataset row", "Branch", "Property", "T (K)", "Observation",
+    method_columns = ("Source method", "Ferrier apparatus pressure (Pa)") if ferrier else ()
+    data_table = table(("Fold", "Dataset row", "Branch", "Property", *method_columns, "T (K)", "Observation",
                         "Vacancy-free residual", "Joint residual", "Stable phase in joint model",
                         *offset_columns, "σ effective", "Role"), data_rows)
     comparisons = []
@@ -522,13 +629,16 @@ Neither the liquid coefficients nor the melt temperature were fitted.</p>"""
         enthalpy_note = """<p>Enthalpies are in J/mol Fe. Orr’s δ column is evaluated and
 the Braun latent heat remains archival in this fit. The Morris table below isolates the
 direct drop observations from those comparisons.</p>"""
+        morris_holdout = (
+            "retains Ferrier–Olette and the same Cp split. Q excluding Morris includes Ferrier–Olette."
+            if ferrier else "retains the same solid objective and Cp holdout."
+        )
         morris_section = f"""<h2>Morris drop enthalpy and fusion</h2>
 <p>RI 6723, Table 2: rows 1–5 are δ and rows 8–21 are liquid, including both
 1869 K drops. Rows 6, 7 and 22 were partly molten and are excluded. Both branches
 share the sample ingot, apparatus calibration and α reference. Each paired
-<code>-morris-holdout</code> fold omits the entire acquisition and retains the
-same solid objective and Cp holdout. Q on inherited rows is directly comparable
-within those pairs. Scores for included drops are in-sample.</p>
+<code>-morris-holdout</code> fold omits the entire acquisition and {morris_holdout}
+Scores for included drops are in-sample.</p>
 {morris_summary(folds, cases, scores)}
 <p>Enthalpy scores and fusion heats are in J/mol Fe. The Morris Table 3
 estimate at {fusion['temperature_K']:g} K is {fusion['observed']:.1f} ± {fusion_interval:.1f}
@@ -578,9 +688,10 @@ for the fixed-liquid controls. The two vacuum pulse plateaus remain comparisons;
 {rmse(delta):.1f}/{rmse(liquid):.1f} J/mol Fe with the liquid offset. Stable δ covers
 {stable_delta} of {len(delta)} measured δ drops. The offset leaves liquid Cp unchanged.
 Melting at the selected temperature is a calibration constraint.</p>"""
+        holdout_offset = "fitted to Ferrier–Olette alone" if ferrier else "fixed to zero"
         morris_section += f"""<p>Central TRF liquid enthalpy offset in the main fold:
 {central['liquid_offset']['delta_H_J_mol']:.1f} J/mol Fe. In the paired Morris holdout it is
-fixed to zero. The observed liquid drop at 1808 K is below the selected crossing;
+{holdout_offset}. The observed liquid drop at 1808 K is below the selected crossing;
 its liquid branch assignment is retained for the enthalpy comparison.</p>
 <p>Vollmer’s fusion check at {vollmer_fusion['temperature_K']:g} K is
 {vollmer_fusion['observed']:.0f} ± {vollmer_interval:g} J/mol Fe (reported uncertainty), versus
@@ -612,12 +723,18 @@ The numbers are J/mol Fe on the printed solid 298 K reference; the apparatus
 correction in Eq. 13 uses 298.15 K. The adopted pyrometer melt fixed point
 is not an independent melting observation. The paper reports ±5% overall
 accuracy. Neither the Barin comparisons nor the Barth replots from Fig. 4
-are included. There is no second independent δ drop series in this fit.</p>{levitation}"""
+are included.</p>{levitation}"""
         first_priority = """Verify Ferrier–Olette against the 1959 paper for a second
 absolute δ branch. On the liquid side, audit Barth’s primary drops and quantify
 the difference from both Morris and the withheld Schaefers series without
 reusing the Schaefers replot. Use the resulting common-reference comparisons to
 test fusion heat and decide whether the local affine correction is sufficient."""
+    ferrier_section = ""
+    if ferrier:
+        ferrier_section = ferrier_summary(folds, cases, scores)
+        first_priority = """Audit Barth’s primary liquid drops and recover the Olette–Ferrier
+1959 run identifiers. Test the cross-source liquid level and temperature trend on complete
+acquisitions before releasing liquid Cp or introducing another temperature-dependent term."""
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Fe BCC/FCC vacancy refit</title>
 <style>{HTML_STYLE}</style><body><h1>Joint BCC/FCC Fe vacancy refit</h1>{lead}
 <p>Across the entropy grid, BCC spans {bcc_ppm[0]:.1f}–{bcc_ppm[-1]:.1f} ppm at 1750 K
@@ -633,7 +750,7 @@ source: the old file used gross sample-plus-apparatus Cp. The corrected specimen
 three α→γ latent heat measurements enter both folds; its exact λ peak is comparison only.
 Desai’s δ curve reuses the pulse data; Orr’s H is evaluated; neither counts as independent
 δ enthalpy validation. Anderson’s individual-temperature entries are an archival γ check.</p>
-<h2>Equations, scales and reference</h2><pre>{escape(EQUATIONS + (MORRIS_EQUATIONS if morris_folds else '') + melt_equations)}</pre>
+<h2>Equations, scales and reference</h2><pre>{escape(EQUATIONS + (MORRIS_EQUATIONS if morris_folds else '') + (FERRIER_EQUATIONS if ferrier else '') + melt_equations)}</pre>
 <details><summary>Exact occupied baseline Gibbs expressions, including fixed magnetic, vibrational and two-state terms</summary>
 <pre>{escape(terms)}</pre></details>
 <h2>Fit results and phase boundaries</h2>{shrinkage}
@@ -642,7 +759,7 @@ fits compare phase-constrained δ predictions against Cp even when their
 own equilibrium predicts liquid. Those points do not validate the stable
 δ field. Freezing the BCC host slope isolates the extent to which smooth
 host extrapolation, rather than vacancy physics, drove the melting error.</p>
-{enthalpies}{enthalpy_note}{morris_section}
+{enthalpies}{enthalpy_note}{morris_section}{ferrier_section}
 <details><summary>All fitted coefficients and crossings</summary>{parameters}</details>
 <p>Temperatures are the model’s roots, not the temperatures where the residuals are evaluated.
 The solid comparison temperatures are in the fit even when their latent heat is withheld.
@@ -687,7 +804,7 @@ the model-selection document. Use a fresh output directory. The same script also
 the original dataset tree rooted at <code>datasets/1-unary/Fe</code>.</p>
 <pre>PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$bundle/inputs/FE-fit-joint-vacancies.py" \\
   --datasets "$bundle/inputs/datasets" --seed "$bundle/inputs/seed.xml" \\
-  --control "$bundle/inputs/control"{' --include-morris' if morris_folds else ''}{' --constrain-melt' if melt else ''} \\
+  --control "$bundle/inputs/control"{' --include-morris' if morris_folds else ''}{' --constrain-melt' if melt else ''}{' --include-ferrier' if ferrier else ''} \\
   --output /path/to/new-run</pre>
 <p>The manifest hashes the exported XML, inputs, plots, traces and report. Full weighted residuals
 and coefficients are in <code>residuals.csv</code> and <code>results.json</code>.

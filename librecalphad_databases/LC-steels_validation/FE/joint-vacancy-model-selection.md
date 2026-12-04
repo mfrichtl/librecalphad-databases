@@ -155,4 +155,27 @@ vacancies and phase-constrained liquid even for the six undercooled points.
 Separate the below/above-melt scores; two above-melt points test extrapolation
 beyond the Morris range. The paper's ±5% accuracy is not a set of
 independent row errors. No verified second absolute δ drop series enters
-this trial.
+the Morris-only trial.
+
+## Ferrier–Olette drop-enthalpy refit
+
+With `--include-morris --constrain-melt --include-ferrier`, add the two
+validated 1962 Ferrier–Olette figure records (seven δ and 15 liquid drops).
+Evaluate the phase-constrained \(H_\phi(T,P)-H_\alpha(298.15\,\mathrm K,P)\)
+in J/mol Fe at the reported apparatus pressure of 2666.45 Pa. The chosen
+condensed Gibbs functions have no pressure dependence. Methods A and B
+belong to one acquisition; retain their row labels and use one 500 J/mol Fe
+base scale per branch with the existing \(\sqrt{n}/w_{\rm JSON}\) rule.
+Neither the authors' excluded 1937 °C drop nor the same-source γ→δ and
+fusion reductions enter the objective.
+
+Under both existing Cp splits compare both acquisitions fitted, Morris only
+(previous objective), and Ferrier–Olette only. Withhold both branches and
+both methods together. In either single-acquisition fold the remaining
+liquid drops identify \(\Delta H_\ell\). Retain the 1809.15 K equality and
+the same liquid \(C_p\), host terms, vacancy assumptions, TRF bounds, and
+ESPEI optimizer. Compare the in-sample fit to same-pressure, phase-constrained
+holdout errors, the stable fields at the drops, the withheld Schaefers
+enthalpies, and the Vollmer fusion reduction. The 1959 solid-run crosswalk
+remains unresolved. Separate pressure conventions, digitization and possible
+sample contamination limit attribution of source disagreement to the model.

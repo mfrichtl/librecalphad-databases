@@ -144,3 +144,41 @@ def test_levitation_drops_are_always_compared_to_solid_at_printed_reference(tria
     assert dict(row.terms()) == {(liquid, 1650., "HM"): 1, (bcc, 298., "HM"): -1}
     for source in trial["FOLDS"].values():
         assert not trial["is_training"](row, source, train_morris=True)
+
+
+def test_ferrier_acquisition_keeps_methods_references_and_comparisons(trial):
+    bcc, fcc, liquid = trial["PHASES"]
+
+    class Records:
+        def read(self, filename, *, disabled=False):
+            assert disabled == (not filename.endswith("-figure.json"))
+            excluded = filename.endswith("1937C.json")
+            phases = [liquid] if excluded else filename.split("-")[2:-2]
+            temperature = 2210.15 if excluded else {
+                (bcc,): 1750.15, (liquid,): 1900.15,
+                (fcc, bcc): 1665.15, (bcc, liquid): 1809.15,
+            }[tuple(phases)]
+            output = "DH" if len(phases) == 1 else "DH-" + "-".join(phases)
+            return {
+                "phases": phases, "output": output, "bibtex": "FerrierOlette1962Iron",
+                "conditions": {"P": 2666.45, "T": [temperature]}, "values": [[[60000.]]],
+                "source": {"basis": "enthalpy, J/mol Fe", "reference_phase": bcc,
+                           "reference_temperature_K": 298.15,
+                           "series_by_row": ["A" if phases == [bcc] else "B"]},
+            }
+
+    rows = trial["ferrier_observations"](Records())
+    delta, melt, excluded, a4, fusion = rows
+    assert {row.source for row in rows} == {trial["FERRIER_SOURCE"]}
+    assert {row.pressure_Pa for row in rows} == {2666.45}
+    assert [row.method for row in rows] == ["A", "B", "B", None, None]
+    assert dict(delta.terms()) == {(bcc, 1750.15, "HM"): 1, (bcc, 298.15, "HM"): -1}
+    assert dict(melt.terms()) == {(liquid, 1900.15, "HM"): 1, (bcc, 298.15, "HM"): -1}
+    assert dict(excluded.terms()) == {(liquid, 2210.15, "HM"): 1, (bcc, 298.15, "HM"): -1}
+    assert dict(a4.terms()) == {(bcc, 1665.15, "HM"): 1, (fcc, 1665.15, "HM"): -1}
+    assert dict(fusion.terms()) == {(liquid, 1809.15, "HM"): 1, (bcc, 1809.15, "HM"): -1}
+    assert [trial["is_training"](row, "pulse", train_morris=True) for row in rows] == [False] * 5
+    assert [trial["is_training"](row, "pulse", train_ferrier=True)
+            for row in rows] == [True, True, False, False, False]
+    liquid_response = sum(sign * trial["host_response"](*node) for node, sign in melt.terms())
+    np.testing.assert_array_equal(liquid_response, np.zeros(4))

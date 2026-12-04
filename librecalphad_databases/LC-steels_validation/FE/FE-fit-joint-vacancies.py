@@ -61,6 +61,11 @@ FOLDS = {
 }
 MORRIS_SOURCE = "Morris et al. (1966)"
 MORRIS_DROP = "Morris Table 2 drop"
+FERRIER_SOURCE = "Ferrier–Olette (1962)"
+FERRIER_DROP = "Ferrier–Olette figure drop"
+FERRIER_EXCLUDED = "author-excluded liquid drop"
+FERRIER_REDUCTION = "same-source transition reduction"
+FERRIER_PRESSURE = 2666.45
 VOLLMER_SOURCE = "Vollmer–Kohlhaas–Braun"
 SCHAEFERS_SOURCE = "Schaefers et al. (1995)"
 SCHAEFERS_DROP = "independent levitation drop comparison"
@@ -116,6 +121,8 @@ class Observation:
     scale: float
     role: str
     reference_temperature_K: float | None = None
+    pressure_Pa: float | None = None
+    method: str | None = None
 
     def terms(self):
         t = self.temperature_K
@@ -130,21 +137,35 @@ class Observation:
 def series(files, filename, source, branch, prop, final, *, initial=None,
            scale, role, select=lambda t: True, disabled=False):
     data = files.read(filename, disabled=disabled)
-    reference_t = None
-    if role in (MORRIS_DROP, SCHAEFERS_DROP):
-        metadata = data["source"]
-        output, citation = (("DH", "MorrisFoersterSchultzZellars1966") if role == MORRIS_DROP
-                            else ("HM", "Schaefers_1995_Enthalp-measure-underco"))
-        if (data["phases"] != [final] or data["output"] != output or data["bibtex"] != citation
-                or metadata["reference_phase"] != BCC or metadata["reference_temperature_K"] != 298
-                or data["conditions"]["P"] != 101325 or not metadata["basis"].endswith(", J/mol Fe")):
-            raise ValueError(f"Unexpected phase, pressure, units or enthalpy reference: {filename}")
-        reference_t = float(metadata["reference_temperature_K"])
+    reference_t, pressure = None, None
     temperatures = np.atleast_1d(data["conditions"]["T"])
+    methods = [None] * len(temperatures)
+    if role in (MORRIS_DROP, SCHAEFERS_DROP, FERRIER_DROP, FERRIER_EXCLUDED):
+        metadata = data["source"]
+        if role in (FERRIER_DROP, FERRIER_EXCLUDED):
+            output, citation, pressure, reference_t = "DH", "FerrierOlette1962Iron", FERRIER_PRESSURE, TREF
+            methods = metadata["series_by_row"]
+            if set(methods) - {"A", "B"}:
+                raise ValueError(f"Unexpected calorimetry method: {filename}")
+        else:
+            output, citation = (("DH", "MorrisFoersterSchultzZellars1966") if role == MORRIS_DROP
+                                else ("HM", "Schaefers_1995_Enthalp-measure-underco"))
+            reference_t = 298.
+        if (data["phases"] != [final] or data["output"] != output or data["bibtex"] != citation
+                or metadata["reference_phase"] != BCC or metadata["reference_temperature_K"] != reference_t
+                or data["conditions"]["P"] != (pressure or 101325)
+                or not metadata["basis"].endswith(", J/mol Fe")):
+            raise ValueError(f"Unexpected phase, pressure, units or enthalpy reference: {filename}")
+    elif role == FERRIER_REDUCTION:
+        pressure = FERRIER_PRESSURE
+        if (data["phases"] != [initial, final] or data["output"] != f"DH-{initial}-{final}"
+                or data["bibtex"] != "FerrierOlette1962Iron" or data["conditions"]["P"] != pressure
+                or not data["source"]["basis"].endswith(", J/mol Fe")):
+            raise ValueError(f"Unexpected transition convention: {filename}")
     values = np.asarray(data["values"]).ravel()
     weights = np.broadcast_to(data.get("weight", 1), values.shape)
     rows = []
-    for index, (t, value, weight) in enumerate(zip(temperatures, values, weights, strict=True), 1):
+    for index, (t, value, weight, method) in enumerate(zip(temperatures, values, weights, methods, strict=True), 1):
         if not select(t):
             continue
         label = ("alpha" if t < 1500 else "delta") if branch == "alpha/delta" else branch
@@ -154,7 +175,8 @@ def series(files, filename, source, branch, prop, final, *, initial=None,
         elif source == "Braun–Kohlhaas (archival)" and branch == "alpha/delta" and label == "alpha":
             row_role = "archival alpha comparison"
         rows.append(Observation(filename, index, source, label, prop, final, initial,
-                                float(t), float(value), float(weight), scale, row_role, reference_t))
+                                float(t), float(value), float(weight), scale, row_role, reference_t,
+                                pressure, method))
     return rows
 
 
@@ -166,6 +188,22 @@ def morris_observations(files):
     rows += series(files, "FE-DH-BCC_A2-LIQUID-Morris1966-table-3.json", MORRIS_SOURCE,
                    "delta–liquid", "HM", LIQUID, initial=BCC, scale=500,
                    role="same-source fusion reduction", disabled=True)
+    return rows
+
+
+def ferrier_observations(files):
+    rows = []
+    for phase, branch in ((BCC, "delta"), (LIQUID, "liquid")):
+        rows += series(files, f"FE-DH-{phase}-FerrierOlette1962-figure.json",
+                       FERRIER_SOURCE, branch, "HM", phase, scale=500, role=FERRIER_DROP)
+    rows += series(files, "FE-DH-LIQUID-FerrierOlette1962-excluded-1937C.json",
+                   FERRIER_SOURCE, "liquid", "HM", LIQUID, scale=500, role=FERRIER_EXCLUDED, disabled=True)
+    for initial, final, branch, label in (
+        (FCC, BCC, "gamma–delta", "A4"), (BCC, LIQUID, "delta–liquid", "fusion"),
+    ):
+        rows += series(files, f"FE-DH-{initial}-{final}-FerrierOlette1962-{label}.json",
+                       FERRIER_SOURCE, branch, "HM", final, initial=initial,
+                       scale=500, role=FERRIER_REDUCTION, disabled=True)
     return rows
 
 
@@ -210,9 +248,10 @@ def observations(files, *, include_morris=False):
     return rows, list(reversed(fixed))
 
 
-def is_training(row, hot_source, *, train_morris=False):
+def is_training(row, hot_source, *, train_morris=False, train_ferrier=False):
     return (row.role in ("training", "coexistence anchor") or
             row.role == MORRIS_DROP and train_morris or
+            row.role == FERRIER_DROP and train_ferrier or
             row.role == "source split" and row.source in ("Rogez–Le Coze", hot_source))
 
 
@@ -277,7 +316,7 @@ class MeltConstraint:
         return delta_h, float((delta_h - delta_g) / self.temperature)
 
 
-def native_nodes(seed, expressions, nodes):
+def native_nodes(seed, expressions, nodes, *, pressure=P):
     """ESPEI fixed-configuration scorer for the occupied contribution."""
     evaluated = {}
     for phase, prop in sorted({(phase, prop) for phase, _, prop in nodes}):
@@ -285,7 +324,7 @@ def native_nodes(seed, expressions, nodes):
         model = Model(seed, COMPONENTS, phase)
         sites = [[species.name] for species in model.site_fractions]
         config = [site[0] for site in sites]
-        data = {"conditions": {"T": temperatures, "P": P}, "values": np.zeros((1, len(temperatures), 1)),
+        data = {"conditions": {"T": temperatures, "P": pressure}, "values": np.zeros((1, len(temperatures), 1)),
                 "solver": {"sublattice_configurations": [config]}, "reference": "occupied evaluation nodes"}
         calculation = get_prop_samples([data], sites)
         statevars = {getattr(v, name): calculation[name] for name in ("N", "P", "T")}
@@ -784,6 +823,8 @@ def run(args):
         rows.extend(vollmer_comparisons(files))
         rows.extend(series(files, "FE-HM-LIQUID-Schaefers1994.json", SCHAEFERS_SOURCE,
                            "liquid", "HM", LIQUID, scale=500, role=SCHAEFERS_DROP))
+    if args.include_ferrier:
+        rows.extend(ferrier_observations(files))
     seed = Database(str(args.seed))
     expressions = {phase: occupied_expression(seed, phase) for phase in PHASES}
     cutoffs = {}
@@ -799,20 +840,30 @@ def run(args):
     for filename in ("manifest.json", *parent["sha256"]):
         copyfile(args.control / filename, control_path / filename)
 
-    nodes = {node for row in rows for node, _ in row.terms()}
-    occupied = native_nodes(seed, expressions, nodes)
-    base = np.array([sum(sign * occupied[node] for node, sign in row.terms()) for row in rows])
+    nodes_by_pressure = {}
+    for row in rows:
+        nodes_by_pressure.setdefault(row.pressure_Pa or P, set()).update(node for node, _ in row.terms())
+    occupied = {pressure: native_nodes(seed, expressions, nodes, pressure=pressure)
+                for pressure, nodes in nodes_by_pressure.items()}
+    base = np.array([sum(sign * occupied[row.pressure_Pa or P][node] for node, sign in row.terms())
+                     for row in rows])
     matrix = np.array([sum(sign * host_response(*node) for node, sign in row.terms()) for row in rows])
     observed = np.array([row.observed for row in rows])
     zero = np.zeros_like(base)
     cases, all_scores, all_curves, exports, reloaded_curves = [], [], {}, {}, {}
-    folds = {fold: (hot_source, args.include_morris) for fold, hot_source in FOLDS.items()}
+    folds = {fold: (hot_source, args.include_morris, args.include_ferrier) for fold, hot_source in FOLDS.items()}
     if args.include_morris:
-        folds.update({f"{fold}-morris-holdout": (hot_source, False) for fold, hot_source in FOLDS.items()})
-    for fold, (hot_source, train_morris) in folds.items():
+        folds.update({f"{fold}-morris-holdout": (hot_source, False, args.include_ferrier)
+                      for fold, hot_source in FOLDS.items()})
+    if args.include_ferrier:
+        folds.update({f"{fold}-ferrier-holdout": (hot_source, True, False) for fold, hot_source in FOLDS.items()})
+    for fold, (hot_source, train_morris, train_ferrier) in folds.items():
         destination = output / fold
         destination.mkdir()
-        training = np.array([is_training(row, hot_source, train_morris=train_morris) for row in rows])
+        training = np.array([is_training(row, hot_source, train_morris=train_morris, train_ferrier=train_ferrier)
+                             for row in rows])
+        fit_liquid_h = any(fit and row.final == LIQUID and row.role in (MORRIS_DROP, FERRIER_DROP)
+                           for row, fit in zip(rows, training, strict=True))
         scale = scales_for(rows, training)
         start = prefit_cp(rows, expressions, hot_source, destination)
 
@@ -834,7 +885,7 @@ def run(args):
                                         base, response, correction, scale, training, melt=melt)
             if melt is not None:
                 case["liquid_offset"] = {"delta_H_J_mol": delta_h, "derived_delta_S_J_mol_K": delta_s,
-                                         "H_fitted": train_morris}
+                                          "H_fitted": fit_liquid_h}
             cases.append(case)
             all_scores.extend(scores)
             all_curves[fold, name] = evaluate
@@ -845,14 +896,15 @@ def run(args):
                     liquid_offset=offset,
                 )
                 reloaded_curves[fold, name], exports[f"{fold}/{filename}"] = reloaded, checks
-                if args.include_morris:
+                for source, key in ((MORRIS_SOURCE, "Morris"), (FERRIER_SOURCE, "Ferrier_Olette")):
                     errors = [
                         sum(sign * reloaded(phase, t)[0][1] for (phase, t, _), sign in row.terms())
                         - score["prediction"]
-                        for row, score in zip(rows, scores, strict=True) if row.source == MORRIS_SOURCE
+                        for row, score in zip(rows, scores, strict=True) if row.source == source
                     ]
-                    np.testing.assert_allclose(errors, 0, atol=1e-4, rtol=0.)
-                    checks["Morris_max_absolute_H_error_J_mol"] = max(map(abs, errors))
+                    if errors:
+                        np.testing.assert_allclose(errors, 0, atol=1e-4, rtol=0.)
+                        checks[f"{key}_max_absolute_H_error_J_mol"] = max(map(abs, errors))
                 if melt is not None:
                     errors = [reloaded(LIQUID, row.temperature_K)[0][1]
                               - reloaded(BCC, row.reference_temperature_K)[0][1] - score["prediction"]
@@ -895,7 +947,7 @@ def run(args):
         if args.constrain_melt:
             central_defects = {BCC: Vacancy(pm, 1.5, fm - pm, cutoffs[BCC]), FCC: Vacancy(gamma, 1.5)}
             t_melt = target[-1]
-            occupied_gap = occupied[BCC, t_melt, "GM"] - occupied[LIQUID, t_melt, "GM"]
+            occupied_gap = occupied[P][BCC, t_melt, "GM"] - occupied[P][LIQUID, t_melt, "GM"]
             for name, defects, fix_bcc in (
                 ("melt-vacancy-free", {}, False),
                 ("melt-central", central_defects, False),
@@ -907,7 +959,7 @@ def run(args):
                 increment, response = melt.increments(rows, matrix)
                 correction = correction_vector(thermo, rows) + increment
                 fixed = [NAMES[0]] if fix_bcc else []
-                if not train_morris:
+                if not fit_liquid_h:
                     fixed.append(LIQUID_H)
                 fitted, diagnostics = fit_parameters(
                     base, response, correction, observed, scale, training, np.append(start, 0.),
@@ -915,7 +967,7 @@ def run(args):
                 )
                 record(name, fitted, defects, correction, diagnostics, export=True,
                        melt=melt, response=response)
-                if train_morris and name == "melt-central":
+                if fit_liquid_h and name == "melt-central":
                     sampled, sampling = sample(seed, fitted, response[training] / scale[training, None],
                                                ((base + correction - observed) / scale)[training],
                                                destination / name, names=MELT_NAMES, limits=MELT_LIMITS)
@@ -926,8 +978,9 @@ def run(args):
     results = {"cases": cases, "control_parity": parent, "XML_checks": exports,
                "source_files": files.files, "seed_sha256": digest(args.seed),
                "temperature_K": [298. if args.include_morris else TREF, 1900],
-               "folds": {fold: {"hot_cp_training_source": source, "train_morris": train}
-                         for fold, (source, train) in folds.items()},
+               "folds": {fold: {"hot_cp_training_source": source, "train_morris": morris, "train_ferrier": ferrier}
+                         for fold, (source, morris, ferrier) in folds.items()},
+               "includes_ferrier": args.include_ferrier,
                "pressure_Pa": P, "scales": dict(zip(NAMES, SCALES, strict=True)),
                "scaled_bounds_abs": dict(zip(NAMES, LIMITS, strict=True)),
                "software": {package: version(package) for package in
@@ -956,9 +1009,13 @@ def main():
                         help="Fit both Morris Table 2 branches and run whole-acquisition holdout controls")
     parser.add_argument("--constrain-melt", action="store_true",
                         help="Add matched liquid-offset fits with imposed δ–liquid Gibbs equality")
+    parser.add_argument("--include-ferrier", action="store_true",
+                        help="Add Ferrier–Olette δ/liquid drops and paired whole-acquisition holdouts")
     args = parser.parse_args()
     if args.constrain_melt and not args.include_morris:
         parser.error("--constrain-melt requires --include-morris")
+    if args.include_ferrier and not args.constrain_melt:
+        parser.error("--include-ferrier requires --include-morris --constrain-melt")
     run(args)
 
 
