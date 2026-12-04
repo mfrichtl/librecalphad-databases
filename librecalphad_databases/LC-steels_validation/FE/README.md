@@ -44,6 +44,32 @@ magnetic properties as a function of vacancy occupancy. The paramagnetic
 include effects already implicit in the seed. The outputs are review
 candidates for unary Fe only, with no carbon coupling or binary refit.
 
+### Doppler-wing validation
+
+[`FE-check-vacancy-doppler.py`](FE-check-vacancy-doppler.py) reuses the three
+fixed trial XMLs from `vacancies-001` and reads the phase-resolved Maier and
+Schaefer observation records from an explicit Fe dataset directory. It fits
+only a separate detector response for each instrument and compares fits with
+and without the measured δ branch. The literature activation shapes are
+comparisons, not additional thermodynamic fits. Holding δ out of a response
+fit does not remove δ evidence from the published activation enthalpy.
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/FE
+PYTHONPATH=. python "$fe/FE-check-vacancy-doppler.py" \
+  --parent "$fe/vacancies-001" \
+  --datasets ../ESPEI-datasets/datasets/1-unary/Fe/evaluated \
+  --output "$fe/vacancies-doppler-002"
+```
+
+Use a trusted parent bundle: the command verifies the selected parent hashes
+and executes its saved vacancy helper. Use a fresh output directory. The
+standalone HTML and CSV give the α and δ residuals and distinguish in-sample
+fits from the δ holdout. The comparison checks the Doppler signal conditional
+on the trapping model. It cannot identify absolute vacancy fractions or
+formation entropy without a separate capture calibration, and supplies no
+heat-capacity or binary Fe–C constraint.
+
 ## Installed Fe evidence archives
 
 Each Git-tracked archive preserves the selected Cp/Gibbs pair, its supporting
