@@ -116,3 +116,43 @@ arms neither branch can constrain any of the released FCC coefficients.
 Compare phase-constrained scores with the predicted stable phase at
 each drop, the melt crossing, the fusion enthalpy and the γ→δ latent heat
 before interpreting a drop-enthalpy gain.
+
+## Melt-constrained δ and liquid enthalpies
+
+With `--include-morris --constrain-melt`, retain those fixed-liquid controls
+and fit additional matched unary arms. Keep the solid equations, bounds and
+likelihood rows unchanged. Compare no vacancies, central vacancies
+(\(S_f/R=1.5\) in both phases), and central vacancies with the BCC shape fixed.
+
+Add only \(\Delta G_\ell=\Delta H_\ell-T\Delta S_\ell\) to the Fe liquid
+endmember. A constant H shift addresses the branch-level enthalpy level
+on the common α reference without changing the seed liquid heat capacity.
+The entropy shift moves the liquid Gibbs level at the melting point without
+changing H. Derive it from
+\(\Delta S_\ell=[G_{\ell,0}(T_m)+\Delta H_\ell-G_\delta^{\rm relaxed}(T_m)]/T_m\)
+at \(T_m=1809.15\) K, the adopted Benz–Elliott pure-Fe selection (not
+measured in their diffusion couples), independent of the Morris drops.
+Enforce equality by substitution, with no extra residual or fitted entropy
+parameter. Report this temperature as imposed, and check that the
+crossing is stable, has positive fusion enthalpy and survives XML reload.
+The correction is a local thermochemical calibration for the solid and
+near-melt liquid data; it is not a liquid Cp refit, a third-law calibration,
+or a check of vaporization or Fe–C phase equilibria.
+
+Fit \(\Delta H_\ell\) in units of 1000 J/mol Fe, with a symmetric ±5000
+J/mol Fe search guardrail wide relative to the observed branch bias.
+Run bounded linear-loss TRF on the same weighted rows and compare
+ESPEI's ensemble result for the central arm in each Morris-included Cp
+split. Withhold the complete Morris acquisition in each split and fix
+\(\Delta H_\ell=0\) there: the remaining rows do not identify a liquid
+enthalpy offset, even though the imposed equality still determines
+\(\Delta S_\ell\). Keep the Table 3 Morris fusion reduction and the
+Vollmer follow-up fusion and measured liquid Cp plateau as checks only.
+The Braun and Vollmer fusion values do not establish separate acquisitions.
+Withhold all nine verified Schaefers Table 3 liquid drops as an independent
+acquisition. Use the printed common α reference at 298 K with relaxed
+vacancies and phase-constrained liquid even for the six undercooled points.
+Separate the below/above-melt scores; two above-melt points test extrapolation
+beyond the Morris range. The paper's ±5% accuracy is not a set of
+independent row errors. No verified second absolute δ drop series enters
+this trial.

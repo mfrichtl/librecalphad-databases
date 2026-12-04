@@ -21,6 +21,12 @@ PLOT_CASES = {
     "bcc-fixed-vacancy-free": ("BCC shape fixed, vacancy-free", "#326d36", "--"),
     "bcc-fixed-joint-b1.5-f1.5": ("BCC shape fixed, both s=1.5", "#7a488b", "-"),
 }
+MELT_CASES = {
+    "melt-vacancy-free": ("Imposed melt, vacancy-free", "#00776a", ":"),
+    "melt-central": ("Imposed melt, central vacancies", "#00776a", "-"),
+    "melt-bcc-fixed": ("Imposed melt, BCC shape fixed", "#7a488b", ":"),
+    "melt-espei": ("Imposed melt, central ESPEI draw", "#00776a", "-."),
+}
 MARKERS = {
     "Braun–Kohlhaas (archival)": "s", "Cezairliyan–McClure": "o", "Rogez–Le Coze": "^",
     "Anderson–Hultgren (archival)": "D", "Orr–Chipman (evaluated)": "x",
@@ -28,6 +34,7 @@ MARKERS = {
 CP_PANELS = (("alpha", BCC, 795., 1190.), ("gamma", FCC, 1175., 1675.),
              ("delta", BCC, 1685., 1811.))
 MORRIS_SOURCE = "Morris et al. (1966)"
+SCHAEFERS_SOURCE = "Schaefers et al. (1995)"
 HTML_STYLE = """body{font:15px/1.55 system-ui;margin:2rem auto;max-width:1120px;padding:0 16px;color:#202431}
 table{border-collapse:collapse;max-width:100%;margin:12px 0;font-size:13px}
 th,td{border:1px solid #aab4bd;padding:5px 8px;text-align:left}
@@ -101,6 +108,24 @@ residual is the very small subtraction at 298 K when kBCC is free:
 ∂ΔH_liq/∂kBCC = (298.15² − 298²)/(2×1500) = 0.0298075 K.
 For Table 3 at 1808 K, ΔH_fus = H_liq(1808) − H_BCC(1808); it is
 derived from these same drops and contributes no separate objective term."""
+MELT_EQUATIONS = """
+
+For the imposed-melt arms only, G_liq = G₀,liq + ΔH_liq − T ΔS_liq.
+At the Benz–Elliott adopted T_m = {temperature:g} K,
+ΔS_liq = [G₀,liq(T_m) + ΔH_liq − G_δ,relaxed(T_m)] / T_m.
+This uses the current BCC slope and relaxed δ vacancy contribution
+(zero in the vacancy-free arm). The offset has ΔH = ΔH_liq in J/mol Fe,
+ΔS = ΔS_liq in J/(mol Fe K) and ΔCp = 0. Compare it over the measured
+near-melt liquid range; the stability scan is 300–1900 K at 1 bar.
+Fit ΔH_liq/1000 with bound ±5 in the same TRF objective and ESPEI ensemble
+likelihood. Entropy is derived at every trial. There is no additional
+melt residual. When Morris is held out, ΔH_liq=0 because no training row
+identifies it; ΔS_liq still follows from equality. The BCC-shape-fixed
+arm also sets kBCC=0. Schaefers uses the same H_liq(T) − H_BCC(298 K)
+comparison as Morris, including undercooled liquid; all its rows and
+the Vollmer fusion and Cp comparisons are unscored.
+For the detached XML, add this affine expression to the Fe liquid G
+parameter; all other liquid contributions are preserved."""
 
 
 def table(headings, rows):
@@ -128,18 +153,18 @@ def segmented_grid(lo, hi, cuts):
     return [np.linspace(a, np.nextafter(b, a), 241) for a, b in zip(bounds[:-1], bounds[1:], strict=True)]
 
 
-def draw_thermo(output, fold, scores, curves):
+def draw_thermo(output, fold, scores, curves, plot_cases):
     figure, axes = plt.subplots(2, 3, figsize=(12.8, 6.1), sharex="col", layout="constrained")
     markers_shown, lines_shown = {}, {}
     proberows = scores_for(scores, fold, "vacancy-free", property="CPM")
     for col, (branch, phase, lo, hi) in enumerate(CP_PANELS):
         rows = [r for r in proberows if r["branch"] == branch]
-        for name, (title, color, style) in PLOT_CASES.items():
+        for name, (title, color, style) in plot_cases.items():
             for ts in segmented_grid(lo, hi, (1042.28732444,)):
                 line, = axes[0, col].plot(ts, [curves[fold, name](phase, t)[0][3] for t in ts],
                                           color=color, linestyle=style, label=title)
                 lines_shown[title] = line
-            if name in ("vacancy-free", "joint-b1.5-f1.5"):
+            if name in ("vacancy-free", "joint-b1.5-f1.5", "melt-central"):
                 selected = scores_for(scores, fold, name, branch=branch, property="CPM")
                 for source in sorted({r["source"] for r in selected}):
                     group = [r for r in selected if r["source"] == source]
@@ -164,11 +189,11 @@ def draw_thermo(output, fold, scores, curves):
     return path
 
 
-def draw_enthalpy(output, fold, scores, curves):
+def draw_enthalpy(output, fold, scores, curves, plot_cases):
     figure, axes = plt.subplots(1, 2, figsize=(10.8, 4), layout="constrained")
     for axis, (phase, branch, limits) in zip(axes, ((FCC, "gamma", (1180., 1667.)),
                                                   (BCC, "delta", (1665., 1811.))), strict=True):
-        for name, (title, color, style) in PLOT_CASES.items():
+        for name, (title, color, style) in plot_cases.items():
             thermo = curves[fold, name]
             ref = thermo(BCC, 298.15)[0][1]
             for ts in segmented_grid(*limits, (1811.,)):
@@ -198,6 +223,11 @@ def draw_morris(output, fold, scores, curves):
         (fold, "joint-b1.5-f1.5", "Central vacancies, Morris included", "#ae4552", "-"),
         (fold, "bcc-fixed-joint-b1.5-f1.5", "Central vacancies, BCC shape fixed", "#7a488b", "-."),
     )
+    if (fold, "melt-central") in curves:
+        overlays += (
+            (fold + "-morris-holdout", "melt-central", "Imposed melt, Morris held out", "#00776a", ":"),
+            (fold, "melt-central", *MELT_CASES["melt-central"]),
+        )
     for column, (phase, branch) in enumerate(((BCC, "delta"), (LIQ, "liquid"))):
         axis, residual_axis = axes[:, column]
         for fit_fold, case, title, color, style in overlays:
@@ -226,11 +256,42 @@ def draw_morris(output, fold, scores, curves):
     return path
 
 
+def draw_levitation(output, fold, scores, curves, reloaded_curves, temperature):
+    figure, (axis, residual_axis) = plt.subplots(2, 1, figsize=(9.5, 6.5),
+                                               sharex=True, layout="constrained")
+    for name, style in (("joint-b1.5-f1.5", PLOT_CASES["joint-b1.5-f1.5"]),
+                        ("melt-central", MELT_CASES["melt-central"])):
+        title, color, line = style
+        selected = scores_for(scores, fold, name, source=SCHAEFERS_SOURCE)
+        temperatures = [r["temperature_K"] for r in selected]
+        thermo = reloaded_curves[fold, name]
+        reference = thermo(BCC, selected[0]["reference_temperature_K"])[0][1]
+        for i, ts in enumerate(segmented_grid(min(temperatures), max(temperatures), (1811.,))):
+            axis.plot(ts, [(thermo(LIQ, t)[0][1] - reference) / 1000 for t in ts],
+                      color=color, linestyle=line, label=title if i == 0 else None)
+        residual_axis.scatter(temperatures, [r["residual"] / 1000 for r in selected], color=color)
+    axis.scatter(temperatures, [r["observed"] / 1000 for r in selected], color="black",
+                 marker="D", s=22, label="Schaefers Table 3", zorder=4)
+    for pane in (axis, residual_axis):
+        pane.axvline(temperature, color="#999999", linewidth=.8, linestyle="--")
+    axis.set(title="Withheld levitation drops, phase-constrained liquid",
+             ylabel="Hliq(T) − Hα(298 K) [kJ/mol Fe]")
+    axis.legend(fontsize=8)
+    residual_axis.axhline(0, color="#666666", linewidth=.8)
+    residual_axis.set(xlabel="Temperature (K)", ylabel="Predicted − observed [kJ/mol Fe]")
+    path = output / "schaefers-liquid-holdout.png"
+    figure.savefig(path, dpi=145)
+    plt.close(figure)
+    return path
+
+
 def morris_summary(folds, cases, scores):
     rows = []
     for fold in folds:
         for name in ("installed-seed", "vacancy-free", "joint-b1.5-f1.5",
-                     "bcc-fixed-vacancy-free", "bcc-fixed-joint-b1.5-f1.5"):
+                     "bcc-fixed-vacancy-free", "bcc-fixed-joint-b1.5-f1.5", *MELT_CASES):
+            if (fold, name) not in cases:
+                continue
             case = cases[fold, name]
             transition = case["transitions"][2]
             selected = scores_for(scores, fold, name)
@@ -239,35 +300,36 @@ def morris_summary(folds, cases, scores):
             liquid = [r for r in drops if r["branch"] == "liquid"]
             fusion, = [r for r in selected if r["source"] == MORRIS_SOURCE and r["initial"] == BCC]
             inherited_q = sum(r["Q_term"] for r in selected if r["training"] and r["source"] != MORRIS_SOURCE)
-            rows.append((fold, PLOT_CASES[name][0], numeric(inherited_q), numeric(rmse(delta), 1),
+            rows.append((fold, (PLOT_CASES | MELT_CASES)[name][0], numeric(inherited_q), numeric(rmse(delta), 1),
                          numeric(rmse(liquid), 1), sum(r["stable_phase_at_T"] != BCC for r in delta),
                          sum(r["stable_phase_at_T"] != LIQ for r in liquid),
-                         numeric(transition["T_K"]), numeric(fusion["prediction"], 1),
+                         numeric(transition["T_K"]) + (" (imposed)" if transition.get("imposed") else ""),
+                         numeric(fusion["prediction"], 1),
                          numeric(transition["latent_H_J_mol"], 1)))
     return table(("Fold", "Case", "Q on inherited rows", "δ H RMSE", "Liquid H RMSE",
                   "δ drops outside stable δ (of 5)", "Liquid drops outside stable liquid (of 14)",
-                  "Predicted melt T (K)", "ΔH fusion at 1808 K", "ΔH fusion at predicted melt"), rows)
+                  "Melt T (K)", "ΔH fusion at 1808 K", "ΔH fusion at crossing"), rows)
 
 
-def draw_stability(output, fold, cases, curves, reloaded_curves, exports):
+def draw_stability(output, fold, cases, curves, reloaded_curves, exports, plot_cases):
     figure = plt.figure(figsize=(11.8, 7.2), layout="constrained")
     grid = figure.add_gridspec(3, 2, height_ratios=[.85, 1.45, 1.5])
     strip, overview, low, high = (figure.add_subplot(grid[0, :]), figure.add_subplot(grid[1, :]),
                                   figure.add_subplot(grid[2, 0]), figure.add_subplot(grid[2, 1]))
     references = [row["selected_reference_K"] for row in cases[fold, "vacancy-free"]["transitions"]]
-    for ix, (name, (title, color, style)) in enumerate(PLOT_CASES.items()):
+    for ix, name in enumerate(plot_cases):
         exported = exports.get(f"{fold}/{name}.xml")
         transitions = exported["reloaded_crossings"] if exported else cases[fold, name]["transitions"]
         bounds = [300, *[row["T_K"] for row in transitions], 1900]
         for a, b, shade in zip(bounds[:-1], bounds[1:], ("#aecce4", "#eacfa1", "#aecce4", "#d3e7c2"), strict=True):
             strip.barh(ix, b - a, left=a, height=.8, color=shade, edgecolor="#657380")
     for temperature in references:
-        strip.scatter(temperature, len(PLOT_CASES) - .3, marker="D", c="black", s=13)
-    strip.set(yticks=range(len(PLOT_CASES)), yticklabels=[value[0] for value in PLOT_CASES.values()],
+        strip.scatter(temperature, len(plot_cases) - .3, marker="D", c="black", s=13)
+    strip.set(yticks=range(len(plot_cases)), yticklabels=[value[0] for value in plot_cases.values()],
               xlim=(300, 1900), title="Pure Fe stable phase sequence at 1 bar: α (blue), γ (tan), δ (blue), liquid (green)")
     limits = [(300, 1900, -3500, 3800), (1155, 1220, -36, 36), (1635, 1835, -180, 160)]
     for axis, (lo, hi, bottom, top) in zip((overview, low, high), limits, strict=True):
-        for name, (title, color, style) in PLOT_CASES.items():
+        for name, (title, color, style) in plot_cases.items():
             evaluate = reloaded_curves.get((fold, name), curves[fold, name])
             for ts in segmented_grid(lo, hi, (1042.28732444, 1811.)):
                 for phase, alpha, symbol in ((FCC, 1., "γ−BCC"), (LIQ, .42, "liq−BCC")):
@@ -277,7 +339,7 @@ def draw_stability(output, fold, cases, curves, reloaded_curves, exports):
         axis.axhline(0, color="#999999", linewidth=.75)
         axis.set(xlim=(lo, hi), ylim=(bottom, top), xlabel="Temperature (K)")
     overview.set(ylabel="ΔG [J/mol Fe]", title="Benz–Elliott selected temperatures (◆); γ−BCC solid-color tint, liquid−BCC pale tint")
-    strip.set_ylim(-.65, len(PLOT_CASES))
+    strip.set_ylim(-.65, len(plot_cases))
     for index, (lo, hi, bottom, top) in enumerate(limits[1:], 1):
         overview.add_patch(Rectangle((lo, bottom), hi-lo, top-bottom, fill=False, zorder=10,
                                      linestyle="--", linewidth=1.2, edgecolor="#363d48"))
@@ -317,11 +379,19 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
     folds = list(dict.fromkeys(fold for fold, _ in cases))
     main = folds[0]
     morris_folds = [fold for fold, selection in results["folds"].items() if selection["train_morris"]]
+    melt = results.get("melt_constraint")
+    plot_cases = dict(PLOT_CASES)
+    if melt:
+        plot_cases["melt-central"] = MELT_CASES["melt-central"]
     plots = []
     for fold in folds:
-        plots.extend((draw_thermo(output, fold, scores, curves), draw_enthalpy(output, fold, scores, curves),
-                      draw_stability(output, fold, cases, curves, reloaded_curves, results["XML_checks"])))
+        plots.extend((draw_thermo(output, fold, scores, curves, plot_cases),
+                      draw_enthalpy(output, fold, scores, curves, plot_cases),
+                      draw_stability(output, fold, cases, curves, reloaded_curves,
+                                     results["XML_checks"], plot_cases)))
     plots.extend(draw_morris(output, fold, scores, curves) for fold in morris_folds)
+    if melt:
+        plots.append(draw_levitation(output, main, scores, curves, reloaded_curves, melt["temperature_K"]))
     plots.append(draw_occupancy(output, main, curves, benchmarks))
     hot = {"braun-holdout": "Braun–Kohlhaas (archival)", "cezairliyan-holdout": "Cezairliyan–McClure"}
     leading, fit_rows, profiles, enthalpy_rows, shrinkage_rows = [], [], [], [], []
@@ -335,10 +405,13 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
         leading.append((fold, held, numeric(initial["Q"]), numeric(fixed["Q"]), numeric(central["Q"]),
                         f"{delta('vacancy-free'):.3f} → {delta(central['name']):.3f}",
                         f"{gamma('vacancy-free'):.3f} → {gamma(central['name']):.3f}"))
-        for suffix, label in (("vacancy-free", "4 coefficients: no vacancies"),
+        matched = (("vacancy-free", "4 coefficients: no vacancies"),
                               ("joint-b1.5-f1.5", "4 coefficients: central vacancies"),
                               ("bcc-fixed-vacancy-free", "3 coefficients: no vacancies"),
-                              ("bcc-fixed-joint-b1.5-f1.5", "3 coefficients: central vacancies")):
+                              ("bcc-fixed-joint-b1.5-f1.5", "3 coefficients: central vacancies"))
+        if melt:
+            matched += tuple((name, style[0]) for name, style in MELT_CASES.items() if (fold, name) in cases)
+        for suffix, label in matched:
             case = cases[fold, suffix]
             phase_wrong = [row for row in scores_for(scores, fold, suffix, branch="delta", property="CPM")
                            if row["stable_phase_at_T"] != BCC]
@@ -354,8 +427,14 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
         for (label, name), case in cases.items():
             if fold != label:
                 continue
-            fit_rows.append((fold, name, numeric(case["Q"]), *(numeric(x) for x in case["coefficients"].values()),
-                             *(numeric(row["T_K"]) for row in case["transitions"])))
+            coefficients = list(case["coefficients"].values())[:4]
+            offsets = ()
+            if melt:
+                liquid = case.get("liquid_offset")
+                offsets = (("—", "—") if liquid is None else
+                           (numeric(liquid["delta_H_J_mol"]), numeric(liquid["derived_delta_S_J_mol_K"])))
+            fit_rows.append((fold, name, numeric(case["Q"]), *(numeric(x) for x in coefficients), *offsets,
+                              *(numeric(row["T_K"]) for row in case["transitions"])))
             if name.startswith("joint-"):
                 profiles.append((fold, name, numeric(case["Q"], 5),
                                  numeric(delta(name)), numeric(gamma(name)),
@@ -368,23 +447,29 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
     enthalpies = table(("Fold", "Host release", "γ drop H RMSE", "Evaluated δ H RMSE",
                         "Braun γ→δ ΔH absolute error at reported T", "Predicted γ→δ ΔH at coexistence"),
                        enthalpy_rows)
-    parameters = table(("Fold", "Case", "Q", "k BCC", "k FCC", "bG", "bS",
+    offset_headings = ("ΔH liquid (J/mol Fe)", "Derived ΔS liquid (J/(mol Fe K))") if melt else ()
+    parameters = table(("Fold", "Case", "Q", "k BCC", "k FCC", "bG", "bS", *offset_headings,
                         "T α→γ", "T γ→δ", "T δ→liquid"), fit_rows)
     profile_table = table(("Fold", "Case", "Q", "δ Cp holdout RMSE", "γ Cp holdout RMSE",
                            "BCC ppm at 1750 K", "FCC ppm at 1500 K"), profiles)
     data_rows = []
     for fold in folds:
+        constrained_rows = {(r["file"], r["index"]): r for r in scores_for(scores, fold, "melt-central")}
         for row in scores_for(scores, fold, "joint-b1.5-f1.5"):
             match, = [other for other in scores_for(scores, fold, "vacancy-free",
-                                                   file=row["file"], index=row["index"])]
+                                                    file=row["file"], index=row["index"])]
+            constrained = constrained_rows.get((row["file"], row["index"]))
+            offset_residual = (numeric(constrained["residual"]), constrained["stable_phase_at_T"]) if melt else ()
             data_rows.append((fold, f"{row['file']} #{row['index']}", row["branch"],
                               row["property"], numeric(row["temperature_K"]), numeric(row["observed"]),
                               numeric(match["residual"]), numeric(row["residual"]), row["stable_phase_at_T"],
+                              *offset_residual,
                               numeric(row["sigma_effective"]) if row["training"] else "—",
-                              row["role"] if not row["training"] else "fit"))
+                              (constrained or row)["role"] if not row["training"] else "fit"))
+    offset_columns = ("Imposed-melt residual", "Stable phase in imposed-melt model") if melt else ()
     data_table = table(("Fold", "Dataset row", "Branch", "Property", "T (K)", "Observation",
                         "Vacancy-free residual", "Joint residual", "Stable phase in joint model",
-                        "σ effective", "Role"), data_rows)
+                        *offset_columns, "σ effective", "Role"), data_rows)
     comparisons = []
     for filename, data in benchmarks.items():
         vals = np.asarray(data["values"]).ravel()
@@ -469,6 +554,70 @@ the Braun latent heat is an archival comparison.</p>"""
         first_priority = """Check the high-T δ source disagreement with primary
 Braun–Kohlhaas pages and independent δ drop enthalpies (Morris and Olette–Ferrier).
 Compare phase-resolved Cp and H jointly with whole-source holdouts and melting held out."""
+    melt_equations = ""
+    melt_note = "The melt point is a check, together with the two vacuum pulse plateaus;"
+    if melt:
+        temperature = melt["temperature_K"]
+        melt_equations = MELT_EQUATIONS.format(temperature=temperature)
+        melt_note = """The melt point is an imposed equality for the liquid-offset arms and a check
+for the fixed-liquid controls. The two vacuum pulse plateaus remain comparisons;"""
+        reference_name = "melt-central"
+        central = cases[main, reference_name]
+        delta = scores_for(scores, main, reference_name, source=MORRIS_SOURCE, branch="delta")
+        liquid = scores_for(scores, main, reference_name, source=MORRIS_SOURCE, branch="liquid")
+        vollmer = scores_for(scores, main, reference_name, source="Vollmer–Kohlhaas–Braun")
+        vollmer_fusion, = [row for row in vollmer if row["property"] == "HM"]
+        vollmer_cp = [row for row in vollmer if row["property"] == "CPM"]
+        fusion_file = results["source_files"][vollmer_fusion["file"]]["path_from_unary_Fe"]
+        vollmer_interval = json.loads((output / "inputs" / "datasets" / fusion_file).read_text()
+                                     )["source"]["reported_uncertainty_J_mol"]
+        stable_delta = sum(r["stable_phase_at_T"] == BCC for r in delta)
+        lead = f"""<p><strong>The central fit balances both enthalpy branches at an imposed
+{temperature:g} K melt.</strong> In the Braun holdout, the fixed-liquid central fit’s Morris
+δ/liquid RMSE of {morris_error(main, 'delta'):.1f}/{morris_error(main, 'liquid'):.1f} becomes
+{rmse(delta):.1f}/{rmse(liquid):.1f} J/mol Fe with the liquid offset. Stable δ covers
+{stable_delta} of {len(delta)} measured δ drops. The offset leaves liquid Cp unchanged.
+Melting at the selected temperature is a calibration constraint.</p>"""
+        morris_section += f"""<p>Central TRF liquid enthalpy offset in the main fold:
+{central['liquid_offset']['delta_H_J_mol']:.1f} J/mol Fe. In the paired Morris holdout it is
+fixed to zero. The observed liquid drop at 1808 K is below the selected crossing;
+its liquid branch assignment is retained for the enthalpy comparison.</p>
+<p>Vollmer’s fusion check at {vollmer_fusion['temperature_K']:g} K is
+{vollmer_fusion['observed']:.0f} ± {vollmer_interval:g} J/mol Fe (reported uncertainty), versus
+{vollmer_fusion['prediction']:.1f} for the main central fit. The preliminary Braun
+fusion value and this follow-up do not establish independent acquisitions.
+Vollmer’s {vollmer_cp[0]['observed']:g} J/(mol Fe K) liquid plateau is one measurement
+reported at three temperatures; the model spans
+{min(row['prediction'] for row in vollmer_cp):.3f}–{max(row['prediction'] for row in vollmer_cp):.3f}
+J/(mol Fe K) there. Neither check is fitted.</p>"""
+        levitation_rows = []
+        for fold in folds:
+            for name in ("joint-b1.5-f1.5", "melt-central", "melt-espei"):
+                if (fold, name) not in cases:
+                    continue
+                rows = scores_for(scores, fold, name, source=SCHAEFERS_SOURCE)
+                undercooled = [r for r in rows if r["temperature_K"] < temperature]
+                superheated = [r for r in rows if r["temperature_K"] > temperature]
+                levitation_rows.append((fold, (plot_cases | MELT_CASES)[name][0],
+                                        numeric(rmse(rows), 1), numeric(rmse(undercooled), 1),
+                                        numeric(rmse(superheated), 1),
+                                        numeric(np.mean([r["residual"] for r in rows]), 1)))
+        levitation = table(("Fold", "Fit", "All 9 RMSE", "Undercooled 6 RMSE",
+                            "Above melt 3 RMSE", "All mean residual"), levitation_rows)
+        morris_section += f"""<h2>Independent liquid enthalpy check</h2>
+<p>Schaefers et al. (1995), Table 3 measured column: all nine Fe drops are
+excluded from the objective. Six were undercooled; the remaining three are
+above the selected melt, including two beyond the top Morris temperature.
+The numbers are J/mol Fe on the printed solid 298 K reference; the apparatus
+correction in Eq. 13 uses 298.15 K. The adopted pyrometer melt fixed point
+is not an independent melting observation. The paper reports ±5% overall
+accuracy. Neither the Barin comparisons nor the Barth replots from Fig. 4
+are included. There is no second independent δ drop series in this fit.</p>{levitation}"""
+        first_priority = """Verify Ferrier–Olette against the 1959 paper for a second
+absolute δ branch. On the liquid side, audit Barth’s primary drops and quantify
+the difference from both Morris and the withheld Schaefers series without
+reusing the Schaefers replot. Use the resulting common-reference comparisons to
+test fusion heat and decide whether the local affine correction is sufficient."""
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Fe BCC/FCC vacancy refit</title>
 <style>{HTML_STYLE}</style><body><h1>Joint BCC/FCC Fe vacancy refit</h1>{lead}
 <p>Across the entropy grid, BCC spans {bcc_ppm[0]:.1f}–{bcc_ppm[-1]:.1f} ppm at 1750 K
@@ -484,7 +633,7 @@ source: the old file used gross sample-plus-apparatus Cp. The corrected specimen
 three α→γ latent heat measurements enter both folds; its exact λ peak is comparison only.
 Desai’s δ curve reuses the pulse data; Orr’s H is evaluated; neither counts as independent
 δ enthalpy validation. Anderson’s individual-temperature entries are an archival γ check.</p>
-<h2>Equations, scales and reference</h2><pre>{escape(EQUATIONS + (MORRIS_EQUATIONS if morris_folds else ''))}</pre>
+<h2>Equations, scales and reference</h2><pre>{escape(EQUATIONS + (MORRIS_EQUATIONS if morris_folds else '') + melt_equations)}</pre>
 <details><summary>Exact occupied baseline Gibbs expressions, including fixed magnetic, vibrational and two-state terms</summary>
 <pre>{escape(terms)}</pre></details>
 <h2>Fit results and phase boundaries</h2>{shrinkage}
@@ -497,7 +646,7 @@ host extrapolation, rather than vacancy physics, drove the melting error.</p>
 <details><summary>All fitted coefficients and crossings</summary>{parameters}</details>
 <p>Temperatures are the model’s roots, not the temperatures where the residuals are evaluated.
 The solid comparison temperatures are in the fit even when their latent heat is withheld.
-The melt point is a check, together with the two vacuum pulse plateaus; no pressure
+{melt_note} no pressure
 correction is inferred between a vacuum pulse and the model’s pressure-independent condensed phases.</p>
 <h2>Vacancy and empty-lattice sensitivity</h2>{sensitivity_table}{profile_table}
 <p>Formation enthalpies: BCC uses the De Schepper preferred PM and fully ordered
@@ -536,9 +685,10 @@ solid transition temperatures while retaining the vacancy-free comparator.</li><
 <code>bundle</code> to this run’s directory. The run snapshots each input, including
 the model-selection document. Use a fresh output directory. The same script also accepts
 the original dataset tree rooted at <code>datasets/1-unary/Fe</code>.</p>
-<pre>PYTHONHASHSEED=0 PYTHONPATH=. python "$bundle/inputs/FE-fit-joint-vacancies.py" \\
+<pre>PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$bundle/inputs/FE-fit-joint-vacancies.py" \\
   --datasets "$bundle/inputs/datasets" --seed "$bundle/inputs/seed.xml" \\
-  --control "$bundle/inputs/control"{' --include-morris' if morris_folds else ''} --output /path/to/new-run</pre>
+  --control "$bundle/inputs/control"{' --include-morris' if morris_folds else ''}{' --constrain-melt' if melt else ''} \\
+  --output /path/to/new-run</pre>
 <p>The manifest hashes the exported XML, inputs, plots, traces and report. Full weighted residuals
 and coefficients are in <code>residuals.csv</code> and <code>results.json</code>.
 XML parity is for this unary trial and does not establish suitability in Fe–C.</p></body></html>"""

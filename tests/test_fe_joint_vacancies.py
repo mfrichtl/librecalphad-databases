@@ -86,3 +86,61 @@ def test_morris_drops_share_printed_alpha_reference_and_training_scope(trial):
                 for row in (delta, melt, fusion)] == expected
     liquid_response = sum(sign * trial["host_response"](*node) for node, sign in melt.terms())
     np.testing.assert_allclose(liquid_response, [0.0298075, 0, 0, 0])
+
+
+def test_melt_constraint_matches_relaxed_delta_and_leaves_liquid_cp_unchanged(trial):
+    bcc, fcc, liquid = trial["PHASES"]
+    t = trial["v"].T
+    t_melt = 1809.15
+    seed = {bcc: 0.001 * t**2, fcc: 100 + t, liquid: 13000 - 7 * t + 0.002 * t**2}
+    defect = {bcc: trial["Vacancy"](169000., 1.5)}
+    original = trial["phases_thermo"](seed, defect)
+    gap = original(bcc, t_melt)[0][0] - original(liquid, t_melt)[0][0]
+    melt = trial["MeltConstraint"](t_melt, gap)
+    coefficients = np.array([-0.6, 0.4, 0.2, 0.1, -0.85])
+    h, s = melt.offsets(coefficients)
+    host = trial["corrected_host"](seed, coefficients[:-1], h - s * t)
+    corrected = trial["phases_thermo"](host, defect)
+    assert h == pytest.approx(-850.)
+    assert corrected(bcc, t_melt)[0][0] == pytest.approx(corrected(liquid, t_melt)[0][0], abs=1e-9)
+    np.testing.assert_allclose(corrected(liquid, 1850.)[0][1:] - original(liquid, 1850.)[0][1:],
+                               [h, s, 0], atol=1e-9)
+
+    observation = trial["Observation"]
+    rows = [
+        observation("fixture", 1, "fixture", "delta–liquid", "GM", liquid, bcc,
+                    t_melt, 0., 1., 3., "melting check"),
+        observation("fixture", 2, "fixture", "liquid", "HM", liquid, None,
+                    1850., 0., 1., 500., trial["MORRIS_DROP"], 298.),
+        observation("fixture", 3, "fixture", "liquid", "CPM", liquid, None,
+                    1860., 0., 1., 1.2, "liquid Cp plateau comparison"),
+    ]
+    original_matrix = np.array([sum(sign * trial["host_response"](*node) for node, sign in row.terms())
+                                for row in rows])
+    constant, matrix = melt.increments(rows, original_matrix)
+    np.testing.assert_allclose(matrix[0], 0., atol=1e-12)
+    np.testing.assert_allclose(matrix[:, -1], [0., 1000., 0.])
+    independent = [sum(sign * (corrected(phase, temp)[0] - original(phase, temp)[0])[
+                       trial["PROPS"].index(prop)] for (phase, temp, prop), sign in row.terms()) for row in rows]
+    np.testing.assert_allclose(constant + matrix @ coefficients, independent, atol=1e-9)
+    assert [trial["is_training"](row, "pulse", train_morris=False) for row in rows] == [False, False, False]
+
+
+def test_levitation_drops_are_always_compared_to_solid_at_printed_reference(trial):
+    bcc, _, liquid = trial["PHASES"]
+
+    class Records:
+        def read(self, filename, *, disabled=False):
+            assert not disabled
+            return {
+                "phases": [liquid], "output": "HM", "bibtex": "Schaefers_1995_Enthalp-measure-underco",
+                "conditions": {"T": [1650], "P": 101325}, "values": [[[65000.]]],
+                "source": {"reference_phase": bcc, "reference_temperature_K": 298,
+                           "basis": "enthalpy, J/mol Fe"},
+            }
+
+    row, = trial["series"](Records(), "fixture", trial["SCHAEFERS_SOURCE"], "liquid", "HM",
+                           liquid, scale=500, role=trial["SCHAEFERS_DROP"])
+    assert dict(row.terms()) == {(liquid, 1650., "HM"): 1, (bcc, 298., "HM"): -1}
+    for source in trial["FOLDS"].values():
+        assert not trial["is_training"](row, source, train_morris=True)

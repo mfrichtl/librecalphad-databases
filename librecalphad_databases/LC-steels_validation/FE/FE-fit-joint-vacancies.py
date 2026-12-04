@@ -40,6 +40,10 @@ PROPS = ("GM", "HM", "SM", "CPM")
 NAMES = ("VBCCCP", "VFCCCP", "VFCCG", "VFCCS")
 SCALES = np.array([1., 1., 100., 1.])
 LIMITS = np.array([12., 12., 15., 3.])
+LIQUID_H = "VLIQH"
+MELT_NAMES = (*NAMES, LIQUID_H)
+MELT_SCALES = np.append(SCALES, 1000.)
+MELT_LIMITS = np.append(LIMITS, 5.)
 ENTROPIES = (0., 1.5, 3.)
 COEXISTENCE = ((BCC, FCC, 1100, 1300), (FCC, BCC, 1500, 1750), (BCC, LIQUID, 1667, 1900))
 CAPACITY_FILES = (
@@ -57,6 +61,9 @@ FOLDS = {
 }
 MORRIS_SOURCE = "Morris et al. (1966)"
 MORRIS_DROP = "Morris Table 2 drop"
+VOLLMER_SOURCE = "Vollmer–Kohlhaas–Braun"
+SCHAEFERS_SOURCE = "Schaefers et al. (1995)"
+SCHAEFERS_DROP = "independent levitation drop comparison"
 
 
 def digest(path):
@@ -124,10 +131,11 @@ def series(files, filename, source, branch, prop, final, *, initial=None,
            scale, role, select=lambda t: True, disabled=False):
     data = files.read(filename, disabled=disabled)
     reference_t = None
-    if role == MORRIS_DROP:
+    if role in (MORRIS_DROP, SCHAEFERS_DROP):
         metadata = data["source"]
-        if (data["phases"] != [final] or data["output"] != "DH"
-                or data["bibtex"] != "MorrisFoersterSchultzZellars1966"
+        output, citation = (("DH", "MorrisFoersterSchultzZellars1966") if role == MORRIS_DROP
+                            else ("HM", "Schaefers_1995_Enthalp-measure-underco"))
+        if (data["phases"] != [final] or data["output"] != output or data["bibtex"] != citation
                 or metadata["reference_phase"] != BCC or metadata["reference_temperature_K"] != 298
                 or data["conditions"]["P"] != 101325 or not metadata["basis"].endswith(", J/mol Fe")):
             raise ValueError(f"Unexpected phase, pressure, units or enthalpy reference: {filename}")
@@ -159,6 +167,16 @@ def morris_observations(files):
                    "delta–liquid", "HM", LIQUID, initial=BCC, scale=500,
                    role="same-source fusion reduction", disabled=True)
     return rows
+
+
+def vollmer_comparisons(files):
+    return [
+        *series(files, "FE-DH-BCC_A2-LIQUID-Vollmer1966-table-1.json", VOLLMER_SOURCE,
+                "delta–liquid", "HM", LIQUID, initial=BCC, scale=500,
+                role="fusion comparison", disabled=True),
+        *series(files, "FE-CPM-LIQUID-Vollmer1966-table-2.json", VOLLMER_SOURCE,
+                "liquid", "CPM", LIQUID, scale=1.2, role="liquid Cp plateau comparison"),
+    ]
 
 
 def observations(files, *, include_morris=False):
@@ -212,12 +230,12 @@ def compile_thermo(expression, variables=(v.T,)):
                                      entropy, v.T * entropy.diff(v.T)], backend="llvm")
 
 
-def corrected_host(base, coefficients):
+def corrected_host(base, coefficients, liquid_offset=0):
     bcc_cp, fcc_cp, fcc_g, fcc_s = np.asarray(coefficients) * SCALES
     cp_basis = -(v.T - TREF)**2 / (2 * TUNIT)
     return {BCC: base[BCC] + bcc_cp * cp_basis,
             FCC: base[FCC] + fcc_cp * cp_basis + fcc_g - fcc_s * (v.T - PIVOT),
-            LIQUID: base[LIQUID]}
+            LIQUID: base[LIQUID] + liquid_offset}
 
 
 def host_response(phase, temperature, prop):
@@ -231,6 +249,32 @@ def host_response(phase, temperature, prop):
     if phase == FCC:
         result[2:] = {"GM": (1, PIVOT - t), "HM": (1, PIVOT), "CPM": (0, 0)}[prop]
     return result * SCALES
+
+
+@dataclass(frozen=True)
+class MeltConstraint:
+    temperature: float
+    # Relaxed δ minus seed liquid G at the imposed T, before the BCC slope correction.
+    delta_minus_liquid: float
+
+    def increments(self, rows, matrix):
+        """Add the derived entropy response and the independent liquid H column."""
+        liquid_response = np.zeros((len(rows), 2))
+        for index, row in enumerate(rows):
+            for (phase, t, prop), sign in row.terms():
+                if phase == LIQUID:
+                    constant, enthalpy = {"GM": (t / self.temperature, 1 - t / self.temperature),
+                                          "HM": (0., 1.), "CPM": (0., 0.)}[prop]
+                    liquid_response[index] += [sign * constant, sign * enthalpy]
+        constant, enthalpy = liquid_response.T
+        constrained = np.column_stack((matrix, MELT_SCALES[-1] * enthalpy))
+        constrained[:, 0] += constant * host_response(BCC, self.temperature, "GM")[0]
+        return self.delta_minus_liquid * constant, constrained
+
+    def offsets(self, coefficients):
+        delta_h = float(MELT_SCALES[-1] * coefficients[-1])
+        delta_g = self.delta_minus_liquid + host_response(BCC, self.temperature, "GM") @ coefficients[:-1]
+        return delta_h, float((delta_h - delta_g) / self.temperature)
 
 
 def native_nodes(seed, expressions, nodes):
@@ -358,37 +402,37 @@ def scales_for(rows, training):
                      for r, group in zip(rows, groups, strict=True)])
 
 
-def fit_parameters(base, matrix, correction, observed, scale, training, start, *, fix_bcc=False):
-    selected = np.ones(len(NAMES), dtype=bool)
-    selected[0] = not fix_bcc
+def fit_parameters(base, matrix, correction, observed, scale, training, start, *,
+                   names=NAMES, limits=LIMITS, fixed=()):
+    selected = np.array([name not in fixed for name in names])
     jacobian = matrix[training][:, selected] / scale[training, None]
     target = ((base + correction - observed) / scale)[training]
     result = least_squares(lambda x: target + jacobian @ x, start[selected], jac=lambda _: jacobian,
-                           bounds=(-LIMITS[selected], LIMITS[selected]), ftol=1e-12, xtol=1e-12, gtol=1e-12)
+                            bounds=(-limits[selected], limits[selected]), ftol=1e-12, xtol=1e-12, gtol=1e-12)
     singular_values = np.linalg.svd(jacobian, compute_uv=False)
     if not result.success or np.linalg.matrix_rank(jacobian) != selected.sum():
         raise ValueError(f"Joint deterministic fit failed: {result.message}; singular values {singular_values}")
-    names = np.array(NAMES)[selected]
-    coefficients = np.zeros(len(NAMES))
+    fitted_names = np.array(names)[selected]
+    coefficients = np.zeros(len(names))
     coefficients[selected] = result.x
     evidence = {"status": int(result.status), "message": result.message, "nfev": result.nfev,
                 "optimality": result.optimality, "Q": 2 * result.cost,
-                "scaled_start": dict(zip(names, start[selected], strict=True)),
+                "scaled_start": dict(zip(fitted_names, start[selected], strict=True)),
                 "jacobian_singular_values": singular_values.tolist(),
-                "active_bounds": dict(zip(names, result.active_mask.tolist(), strict=True))}
+                "active_bounds": dict(zip(fitted_names, result.active_mask.tolist(), strict=True))}
     return coefficients, evidence
 
 
-def sample(seed, center, jacobian, target, prefix):
+def sample(seed, center, jacobian, target, prefix, *, names=NAMES, limits=LIMITS):
     """Run ESPEI's ensemble optimizer on the same precomputed residual vector."""
     from scipy.stats import norm
 
     class MatchedResidual:
         def __init__(self, database, datasets, phase_models, symbols_to_fit, data_weights):
-            assert tuple(symbols_to_fit) == NAMES and len(datasets) == 0
+            assert tuple(symbols_to_fit) == names and len(datasets) == 0
 
         def get_likelihood(self, parameters):
-            if np.any(abs(parameters) > LIMITS):
+            if np.any(abs(parameters) > limits):
                 return -np.inf
             return float(norm.logpdf(target + jacobian @ parameters).sum())
 
@@ -398,12 +442,12 @@ def sample(seed, center, jacobian, target, prefix):
             transform = right.T / singular_values
             random = np.random.RandomState(48931)
             chains = params + std_deviation * random.normal(size=(32, len(params))) @ transform.T
-            chains = np.clip(chains, -0.999 * LIMITS, 0.999 * LIMITS)
+            chains = np.clip(chains, -0.999 * limits, 0.999 * limits)
             chains[0] = params
             return chains
 
     database = _copy_database(seed)
-    database.symbols.update(dict(zip(NAMES, map(float, center), strict=True)))
+    database.symbols.update(dict(zip(names, map(float, center), strict=True)))
     registry = residual_function_registry.get_registered_residual_functions()
     stock = registry[:]
     with PickleableTinyDB(storage=MemoryStorage) as datasets:
@@ -411,13 +455,13 @@ def sample(seed, center, jacobian, target, prefix):
         try:
             optimizer = CenteredOptimizer(database)
             optimizer.save_interval = 240
-            optimizer.fit(NAMES, datasets, iterations=240, chain_std_deviation=0.35,
+            optimizer.fit(names, datasets, iterations=240, chain_std_deviation=0.35,
                           tracefile=str(prefix) + "-walkers.npy",
                           probfile=str(prefix) + "-log-probability.npy")
         finally:
             registry[:] = stock
     chain, logp = optimizer.sampler.chain, optimizer.sampler.lnprobability
-    assert chain.shape == (32, 240, len(NAMES)) and np.isfinite(logp).all()
+    assert chain.shape == (32, 240, len(names)) and np.isfinite(logp).all()
     residuals = target + chain @ jacobian.T
     np.testing.assert_allclose(logp, norm.logpdf(residuals).sum(axis=-1), atol=1e-9)
     retained = chain[:, 80:, :]
@@ -429,7 +473,8 @@ def sample(seed, center, jacobian, target, prefix):
                   "highest_retained_logp": float(relative_logp[index]),
                   "Q": float(np.sum((target + jacobian @ best)**2)),
                   "acceptance_fraction": optimizer.sampler.acceptance_fraction.tolist(),
-                  "retained_scaled_quantiles_05_50_95": np.quantile(retained.reshape(-1, 4), [.05, .5, .95], axis=0).tolist()}
+                   "retained_scaled_quantiles_05_50_95": np.quantile(
+                       retained.reshape(-1, len(names)), [.05, .5, .95], axis=0).tolist()}
 
 
 def phases_thermo(host, defects):
@@ -494,7 +539,7 @@ def fixed_model(database, phase):
                           (v.T, v.Y(phase, 0, "FE"), v.Y(phase, 0, "VA")))
 
 
-def export_checked(seed, host, defects, cutoffs, evaluate, transitions, path):
+def export_checked(seed, host, defects, cutoffs, evaluate, transitions, path, *, liquid_offset=None):
     database = _copy_database(seed)
     for phase, prefix, sites in ((BCC, "JVBC", (1, 3)), (FCC, "JVFC", (1, 1))):
         current = seed.phases[phase]
@@ -515,17 +560,41 @@ def export_checked(seed, host, defects, cutoffs, evaluate, transitions, path):
             database.symbols[prefix + "INT"] = branchwise_xml(model.formation() - empty, cuts)
             database.add_parameter("G", phase, (("VA",), ("VA",)), 0, Symbol(prefix + "VAC"))
             database.add_parameter("G", phase, (("FE", "VA"), ("VA",)), 0, Symbol(prefix + "INT"))
+    liquid_g = ((where("phase_name") == LIQUID) & (where("parameter_type") == "G")
+                & (where("constituent_array") == ((v.Species("FE"),),))
+                & (where("parameter_order") == 0))
+    if liquid_offset is not None:
+        original, = seed.search(liquid_g)
+        assert "JVLIQH" not in database.symbols
+        database.symbols["JVLIQH"] = branchwise_xml(liquid_offset, ())
+        database._parameters.update({"parameter": original["parameter"] + Symbol("JVLIQH")}, liquid_g)
     database.to_file(str(path), fmt="xml", if_exists="raise")
     loaded = Database(str(path))
     for phase in set(seed.phases) - set(SOLIDS):
         assert seed.phases[phase] == loaded.phases[phase]
         query = where("phase_name") == phase
+        if phase == LIQUID and liquid_offset is not None:
+            query &= ~liquid_g
+            revised, = loaded.search(liquid_g)
+            assert revised == {**original, "parameter": original["parameter"] + Symbol("JVLIQH")}
         assert seed.search(query) == loaded.search(query)
     assert seed.refstates == loaded.refstates
     assert all(loaded.symbols[name] == expression for name, expression in seed.symbols.items())
     occupied_error, xml_error, relax_error = (np.zeros(4) for _ in range(3))
     native_eq_checks = []
     reloaded_models = {phase: fixed_model(loaded, phase) for phase in PHASES}
+    liquid_error = np.zeros(4)
+    if liquid_offset is not None:
+        native_liquid = fixed_model(database, LIQUID)
+        seed_liquid = fixed_model(seed, LIQUID)
+        compiled_liquid = compile_thermo(host[LIQUID])
+        for t in (*np.linspace(298, 1900, 65), transitions[2]["T_K"],
+                  math.nextafter(1811., -math.inf), 1811., math.nextafter(1811., math.inf)):
+            reloaded = reloaded_models[LIQUID](t)
+            liquid_error = np.maximum(liquid_error, abs(reloaded - compiled_liquid(t)))
+            np.testing.assert_allclose(reloaded, native_liquid(t), atol=1e-7, rtol=0.)
+            np.testing.assert_allclose(reloaded[3], seed_liquid(t)[3], atol=1e-9, rtol=0.)
+        assert np.all(liquid_error < [1e-4, 1e-4, 1e-7, 1e-7]), liquid_error
 
     def reloaded_thermo(phase, t):
         fit, x = evaluate(phase, t)
@@ -611,12 +680,15 @@ def export_checked(seed, host, defects, cutoffs, evaluate, transitions, path):
     reloaded_roots = crossings(reloaded_thermo, [root["selected_reference_K"] for root in transitions])
     np.testing.assert_allclose([r["T_K"] for r in reloaded_roots], [r["T_K"] for r in transitions],
                                atol=1e-6, rtol=0.)
-    return reloaded_thermo, {
+    evidence = {
         "occupied_max_G_H_S_Cp": occupied_error.tolist(), "XML_max_G_H_S_Cp": xml_error.tolist(),
         "fixed_occupancy_max_G_H_S_at_relaxation": relax_error[:3].tolist(),
         "relaxed_Cp_max_enthalpy_difference_error": derivative_probe, "equilibrium": native_eq_checks,
         "transition_equilibria": native_transition_checks, "reloaded_crossings": reloaded_roots,
     }
+    if liquid_offset is not None:
+        evidence["liquid_max_G_H_S_Cp_error"] = liquid_error.tolist()
+    return reloaded_thermo, evidence
 
 
 def load_defect_controls(files, parent, seed_file, expressions, tc):
@@ -663,8 +735,13 @@ def load_defect_controls(files, parent, seed_file, expressions, tc):
 
 
 def review_case(name, fold, rows, compiled, target, coefficients, defects, evidence,
-                base, matrix, correction, scale, training):
+                base, matrix, correction, scale, training, *, melt=None):
     transitions = crossings(compiled, target)
+    if melt is not None:
+        np.testing.assert_allclose(transitions[2]["T_K"], melt.temperature, atol=1e-7, rtol=0.)
+        assert compiled(FCC, melt.temperature)[0][0] > compiled(BCC, melt.temperature)[0][0]
+        assert transitions[2]["latent_H_J_mol"] > 0
+        transitions[2]["imposed"] = True
     observations = base + matrix @ coefficients + correction
     residuals = observations - np.array([row.observed for row in rows])
     # Cross-check the assembled ESPEI node differences on each returned arm.
@@ -677,7 +754,12 @@ def review_case(name, fold, rows, compiled, target, coefficients, defects, evide
                "sigma_effective": weight, "Q_term": (residual / weight)**2 if fit else None}
               for row, fit, prediction, residual, weight in zip(
                   rows, training, observations, residuals, scale, strict=True)]
-    return {"name": name, "fold": fold, "coefficients": dict(zip(NAMES, coefficients * SCALES, strict=True)),
+    if melt is not None:
+        equality, = [row for row in scores if row["role"] == "melting check"]
+        assert not equality["training"] and abs(equality["residual"]) < 1e-7
+        equality.update(role="imposed melt equality", stable_phase_at_T=f"{BCC} + {LIQUID}")
+    names, scales = (MELT_NAMES, MELT_SCALES) if melt is not None else (NAMES, SCALES)
+    return {"name": name, "fold": fold, "coefficients": dict(zip(names, coefficients * scales, strict=True)),
             "defects": {phase: asdict(model) for phase, model in defects.items()}, "optimizer": evidence,
             "Q": float(np.sum((residuals[training] / scale[training])**2)), "transitions": transitions,
             "occupancy_ppm": {phase: {str(t): 1e6 * compiled(phase, t)[1] for t in (1184.15, 1500., 1665.15, 1750., 1800., 1811.)}
@@ -698,6 +780,10 @@ def run(args):
                  Path(__file__).with_name("joint-vacancy-model-selection.md")):
         copyfile(path, inputs / ("seed.xml" if path == args.seed else path.name))
     rows, target = observations(files, include_morris=args.include_morris)
+    if args.constrain_melt:
+        rows.extend(vollmer_comparisons(files))
+        rows.extend(series(files, "FE-HM-LIQUID-Schaefers1994.json", SCHAEFERS_SOURCE,
+                           "liquid", "HM", LIQUID, scale=500, role=SCHAEFERS_DROP))
     seed = Database(str(args.seed))
     expressions = {phase: occupied_expression(seed, phase) for phase in PHASES}
     cutoffs = {}
@@ -731,13 +817,24 @@ def run(args):
         start = prefit_cp(rows, expressions, hot_source, destination)
 
         def solve(correction, *, fix_bcc=False):
-            return fit_parameters(base, matrix, correction, observed, scale, training, start, fix_bcc=fix_bcc)
+            return fit_parameters(base, matrix, correction, observed, scale, training, start,
+                                  fixed=(NAMES[0],) if fix_bcc else ())
 
-        def record(name, coefficients, defects, correction, evidence=None, export=False):
-            host = corrected_host(expressions, coefficients)
+        def record(name, coefficients, defects, correction, evidence=None, export=False, *,
+                   melt=None, response=matrix):
+            offset = None
+            if melt is None:
+                host = corrected_host(expressions, coefficients)
+            else:
+                delta_h, delta_s = melt.offsets(coefficients)
+                offset = delta_h - v.T * delta_s
+                host = corrected_host(expressions, coefficients[:-1], offset)
             evaluate = phases_thermo(host, defects)
             case, scores = review_case(name, fold, rows, evaluate, target, coefficients, defects, evidence,
-                                       base, matrix, correction, scale, training)
+                                        base, response, correction, scale, training, melt=melt)
+            if melt is not None:
+                case["liquid_offset"] = {"delta_H_J_mol": delta_h, "derived_delta_S_J_mol_K": delta_s,
+                                         "H_fitted": train_morris}
             cases.append(case)
             all_scores.extend(scores)
             all_curves[fold, name] = evaluate
@@ -745,6 +842,7 @@ def run(args):
                 filename = f"{name}.xml"
                 reloaded, checks = export_checked(
                     seed, host, defects, cutoffs, evaluate, case["transitions"], destination / filename,
+                    liquid_offset=offset,
                 )
                 reloaded_curves[fold, name], exports[f"{fold}/{filename}"] = reloaded, checks
                 if args.include_morris:
@@ -755,6 +853,12 @@ def run(args):
                     ]
                     np.testing.assert_allclose(errors, 0, atol=1e-4, rtol=0.)
                     checks["Morris_max_absolute_H_error_J_mol"] = max(map(abs, errors))
+                if melt is not None:
+                    errors = [reloaded(LIQUID, row.temperature_K)[0][1]
+                              - reloaded(BCC, row.reference_temperature_K)[0][1] - score["prediction"]
+                              for row, score in zip(rows, scores, strict=True) if row.role == SCHAEFERS_DROP]
+                    np.testing.assert_allclose(errors, 0, atol=1e-4, rtol=0.)
+                    checks["Schaefers_max_absolute_H_error_J_mol"] = max(map(abs, errors))
 
         reference, diagnostics = solve(zero)
         record("installed-seed", np.zeros(4), {}, zero)
@@ -788,6 +892,36 @@ def run(args):
                 lower_fit, lower_diagnostics = solve(lower_correction)
                 record("alternative-enthalpies", lower_fit, lower, lower_correction, lower_diagnostics)
 
+        if args.constrain_melt:
+            central_defects = {BCC: Vacancy(pm, 1.5, fm - pm, cutoffs[BCC]), FCC: Vacancy(gamma, 1.5)}
+            t_melt = target[-1]
+            occupied_gap = occupied[BCC, t_melt, "GM"] - occupied[LIQUID, t_melt, "GM"]
+            for name, defects, fix_bcc in (
+                ("melt-vacancy-free", {}, False),
+                ("melt-central", central_defects, False),
+                ("melt-bcc-fixed", central_defects, True),
+            ):
+                thermo = vacancy_thermo(defects)
+                vacancy_g = thermo[BCC](t_melt)[1][0] if BCC in thermo else 0.
+                melt = MeltConstraint(t_melt, occupied_gap + vacancy_g)
+                increment, response = melt.increments(rows, matrix)
+                correction = correction_vector(thermo, rows) + increment
+                fixed = [NAMES[0]] if fix_bcc else []
+                if not train_morris:
+                    fixed.append(LIQUID_H)
+                fitted, diagnostics = fit_parameters(
+                    base, response, correction, observed, scale, training, np.append(start, 0.),
+                    names=MELT_NAMES, limits=MELT_LIMITS, fixed=fixed,
+                )
+                record(name, fitted, defects, correction, diagnostics, export=True,
+                       melt=melt, response=response)
+                if train_morris and name == "melt-central":
+                    sampled, sampling = sample(seed, fitted, response[training] / scale[training, None],
+                                               ((base + correction - observed) / scale)[training],
+                                               destination / name, names=MELT_NAMES, limits=MELT_LIMITS)
+                    record("melt-espei", sampled, defects, correction, sampling, export=True,
+                           melt=melt, response=response)
+
     write_csv(output / "residuals.csv", all_scores)
     results = {"cases": cases, "control_parity": parent, "XML_checks": exports,
                "source_files": files.files, "seed_sha256": digest(args.seed),
@@ -798,7 +932,14 @@ def run(args):
                "scaled_bounds_abs": dict(zip(NAMES, LIMITS, strict=True)),
                "software": {package: version(package) for package in
                             ("libreCalphad", "pycalphad", "pycalphad-xml", "espei", "emcee",
-                             "numpy", "scipy", "symengine", "matplotlib")}}
+                              "numpy", "scipy", "symengine", "matplotlib")}}
+    if args.constrain_melt:
+        results["melt_constraint"] = {
+            "temperature_K": target[-1],
+            "source": next(row.file for row in rows if row.role == "melting check"),
+            "scales": dict(zip(MELT_NAMES, MELT_SCALES, strict=True)),
+            "scaled_bounds_abs": dict(zip(MELT_NAMES, MELT_LIMITS, strict=True)),
+        }
     write_json(output / "results.json", results)
     write_report(output, expressions, results, all_scores, all_curves, reloaded_curves, benchmarks)
     result_files = sorted(path for path in output.rglob("*") if path.is_file() and path != marker)
@@ -813,7 +954,12 @@ def main():
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--include-morris", action="store_true",
                         help="Fit both Morris Table 2 branches and run whole-acquisition holdout controls")
-    run(parser.parse_args())
+    parser.add_argument("--constrain-melt", action="store_true",
+                        help="Add matched liquid-offset fits with imposed δ–liquid Gibbs equality")
+    args = parser.parse_args()
+    if args.constrain_melt and not args.include_morris:
+        parser.error("--constrain-melt requires --include-morris")
+    run(args)
 
 
 if __name__ == "__main__":

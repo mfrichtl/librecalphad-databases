@@ -78,16 +78,16 @@ host refit with fixed-host and joint explicit Fe-site vacancies. See the
 solid branches use a common α-Fe reference. The main fold withholds all
 Braun calorimetry from the objective; the reverse fold withholds both
 Cezairliyan–McClure specimens and uses Braun γ/δ archival Cp as sensitivity.
-The BCC-shape-fixed comparison isolates melting drift while keeping the
-melt temperature out of the objective.
+The fixed-liquid controls, including the BCC-shape-fixed comparison,
+leave melting as a check.
 
 ```sh
 fe=librecalphad_databases/LC-steels_validation/FE
 PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-joint-vacancies.py" \
   --datasets ../ESPEI-datasets/datasets/1-unary/Fe \
   --seed librecalphad_databases/LC-steels-thermo.xml \
-  --control "$fe/vacancies-001" --include-morris \
-  --output "$fe/vacancies-joint-002-morris"
+  --control "$fe/vacancies-001" --include-morris --constrain-melt \
+  --output "$fe/vacancies-joint-003-melt"
 ```
 
 Choose a fresh output directory and use the verified `vacancies-001`
@@ -99,8 +99,15 @@ review only.
 `--include-morris` fits the five δ and fourteen liquid Table 2 enthalpy
 drops on their common 298 K α-Fe reference. Each high-temperature Cp
 split is rerun with both Morris branches held out as one acquisition.
-The liquid Gibbs function is fixed and the melting temperature is a
-check. Omit the flag for the original source selection.
+`--constrain-melt` adds matched arms that fit a liquid enthalpy offset
+and derive its entropy offset from relaxed δ–liquid Gibbs equality at
+the Benz–Elliott adopted 1809.15 K. This preserves liquid Cp. When Morris
+is held out, the liquid enthalpy offset stays zero because no training
+rows identify it. Compare both branch enthalpies, stable δ coverage and
+fusion heat with the fixed-liquid controls. The independent Schaefers
+liquid drops are comparison-only, including their undercooled points.
+Omit `--constrain-melt` for
+the fixed-liquid Morris refit, or both flags for the original source selection.
 
 ## Installed Fe evidence archives
 
