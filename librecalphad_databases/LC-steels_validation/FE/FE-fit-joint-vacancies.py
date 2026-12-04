@@ -55,6 +55,8 @@ FOLDS = {
     "braun-holdout": "Cezairliyan–McClure",
     "cezairliyan-holdout": "Braun–Kohlhaas (archival)",
 }
+MORRIS_SOURCE = "Morris et al. (1966)"
+MORRIS_DROP = "Morris Table 2 drop"
 
 
 def digest(path):
@@ -106,6 +108,7 @@ class Observation:
     dataset_weight: float
     scale: float
     role: str
+    reference_temperature_K: float | None = None
 
     def terms(self):
         t = self.temperature_K
@@ -113,12 +116,22 @@ class Observation:
         if self.initial:
             yield (self.initial, t, self.property), -1
         elif self.property == "HM":
-            yield (BCC, TREF, "HM"), -1
+            reference_t = TREF if self.reference_temperature_K is None else self.reference_temperature_K
+            yield (BCC, reference_t, "HM"), -1
 
 
 def series(files, filename, source, branch, prop, final, *, initial=None,
-           scale, role, select=lambda t: True):
-    data = files.read(filename)
+           scale, role, select=lambda t: True, disabled=False):
+    data = files.read(filename, disabled=disabled)
+    reference_t = None
+    if role == MORRIS_DROP:
+        metadata = data["source"]
+        if (data["phases"] != [final] or data["output"] != "DH"
+                or data["bibtex"] != "MorrisFoersterSchultzZellars1966"
+                or metadata["reference_phase"] != BCC or metadata["reference_temperature_K"] != 298
+                or data["conditions"]["P"] != 101325 or not metadata["basis"].endswith(", J/mol Fe")):
+            raise ValueError(f"Unexpected phase, pressure, units or enthalpy reference: {filename}")
+        reference_t = float(metadata["reference_temperature_K"])
     temperatures = np.atleast_1d(data["conditions"]["T"])
     values = np.asarray(data["values"]).ravel()
     weights = np.broadcast_to(data.get("weight", 1), values.shape)
@@ -133,11 +146,22 @@ def series(files, filename, source, branch, prop, final, *, initial=None,
         elif source == "Braun–Kohlhaas (archival)" and branch == "alpha/delta" and label == "alpha":
             row_role = "archival alpha comparison"
         rows.append(Observation(filename, index, source, label, prop, final, initial,
-                                float(t), float(value), float(weight), scale, row_role))
+                                float(t), float(value), float(weight), scale, row_role, reference_t))
     return rows
 
 
-def observations(files):
+def morris_observations(files):
+    rows = []
+    for phase, branch in ((BCC, "delta"), (LIQUID, "liquid")):
+        rows += series(files, f"FE-DH-{phase}-Morris1966-table-2.json", MORRIS_SOURCE,
+                       branch, "HM", phase, scale=500, role=MORRIS_DROP)
+    rows += series(files, "FE-DH-BCC_A2-LIQUID-Morris1966-table-3.json", MORRIS_SOURCE,
+                   "delta–liquid", "HM", LIQUID, initial=BCC, scale=500,
+                   role="same-source fusion reduction", disabled=True)
+    return rows
+
+
+def observations(files, *, include_morris=False):
     rows = []
     for phase, label, source, branch in CAPACITY_FILES:
         rows += series(files, f"FE-CPM-{phase}-{label}.json", source, branch, "CPM", phase,
@@ -163,11 +187,14 @@ def observations(files):
         rows.append(Observation(fixed_file, index, "Benz–Elliott (selected fixed points)", branch, "GM",
                                 final, initial, fixed[index - 1], 0., 1., 3.,
                                 "coexistence anchor" if index > 1 else "melting check"))
+    if include_morris:
+        rows.extend(morris_observations(files))
     return rows, list(reversed(fixed))
 
 
-def is_training(row, hot_source):
+def is_training(row, hot_source, *, train_morris=False):
     return (row.role in ("training", "coexistence anchor") or
+            row.role == MORRIS_DROP and train_morris or
             row.role == "source split" and row.source in ("Rogez–Le Coze", hot_source))
 
 
@@ -670,7 +697,7 @@ def run(args):
     for path in (args.seed, Path(__file__), Path(__file__).with_name("joint_vacancy_report.py"),
                  Path(__file__).with_name("joint-vacancy-model-selection.md")):
         copyfile(path, inputs / ("seed.xml" if path == args.seed else path.name))
-    rows, target = observations(files)
+    rows, target = observations(files, include_morris=args.include_morris)
     seed = Database(str(args.seed))
     expressions = {phase: occupied_expression(seed, phase) for phase in PHASES}
     cutoffs = {}
@@ -693,10 +720,13 @@ def run(args):
     observed = np.array([row.observed for row in rows])
     zero = np.zeros_like(base)
     cases, all_scores, all_curves, exports, reloaded_curves = [], [], {}, {}, {}
-    for fold, hot_source in FOLDS.items():
+    folds = {fold: (hot_source, args.include_morris) for fold, hot_source in FOLDS.items()}
+    if args.include_morris:
+        folds.update({f"{fold}-morris-holdout": (hot_source, False) for fold, hot_source in FOLDS.items()})
+    for fold, (hot_source, train_morris) in folds.items():
         destination = output / fold
         destination.mkdir()
-        training = np.array([is_training(row, hot_source) for row in rows])
+        training = np.array([is_training(row, hot_source, train_morris=train_morris) for row in rows])
         scale = scales_for(rows, training)
         start = prefit_cp(rows, expressions, hot_source, destination)
 
@@ -713,9 +743,18 @@ def run(args):
             all_curves[fold, name] = evaluate
             if export:
                 filename = f"{name}.xml"
-                reloaded_curves[fold, name], exports[f"{fold}/{filename}"] = export_checked(
+                reloaded, checks = export_checked(
                     seed, host, defects, cutoffs, evaluate, case["transitions"], destination / filename,
                 )
+                reloaded_curves[fold, name], exports[f"{fold}/{filename}"] = reloaded, checks
+                if args.include_morris:
+                    errors = [
+                        sum(sign * reloaded(phase, t)[0][1] for (phase, t, _), sign in row.terms())
+                        - score["prediction"]
+                        for row, score in zip(rows, scores, strict=True) if row.source == MORRIS_SOURCE
+                    ]
+                    np.testing.assert_allclose(errors, 0, atol=1e-4, rtol=0.)
+                    checks["Morris_max_absolute_H_error_J_mol"] = max(map(abs, errors))
 
         reference, diagnostics = solve(zero)
         record("installed-seed", np.zeros(4), {}, zero)
@@ -751,7 +790,10 @@ def run(args):
 
     write_csv(output / "residuals.csv", all_scores)
     results = {"cases": cases, "control_parity": parent, "XML_checks": exports,
-               "source_files": files.files, "seed_sha256": digest(args.seed), "temperature_K": [298.15, 1900],
+               "source_files": files.files, "seed_sha256": digest(args.seed),
+               "temperature_K": [298. if args.include_morris else TREF, 1900],
+               "folds": {fold: {"hot_cp_training_source": source, "train_morris": train}
+                         for fold, (source, train) in folds.items()},
                "pressure_Pa": P, "scales": dict(zip(NAMES, SCALES, strict=True)),
                "scaled_bounds_abs": dict(zip(NAMES, LIMITS, strict=True)),
                "software": {package: version(package) for package in
@@ -769,6 +811,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("datasets", "seed", "control", "output"):
         parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--include-morris", action="store_true",
+                        help="Fit both Morris Table 2 branches and run whole-acquisition holdout controls")
     run(parser.parse_args())
 
 

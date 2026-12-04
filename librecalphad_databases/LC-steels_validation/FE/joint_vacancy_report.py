@@ -27,6 +27,7 @@ MARKERS = {
 }
 CP_PANELS = (("alpha", BCC, 795., 1190.), ("gamma", FCC, 1175., 1675.),
              ("delta", BCC, 1685., 1811.))
+MORRIS_SOURCE = "Morris et al. (1966)"
 HTML_STYLE = """body{font:15px/1.55 system-ui;margin:2rem auto;max-width:1120px;padding:0 16px;color:#202431}
 table{border-collapse:collapse;max-width:100%;margin:12px 0;font-size:13px}
 th,td{border:1px solid #aab4bd;padding:5px 8px;text-align:left}
@@ -84,6 +85,22 @@ curves are evaluated without optimization. The BCC-shape-fixed refits set
 kBCC=0 and release the same three FCC coefficients; no melting constraint
 is introduced. The ensemble runs check the local likelihood and do not
 establish posterior convergence or physical uncertainty."""
+MORRIS_EQUATIONS = """
+
+Morris Table 2 uses H_phase(T) − H_BCC(298 K) in J/mol Fe. Both terms
+are phase-constrained and include relaxed vacancy enthalpy where present.
+Retain the occupied host's 298.15 K anchor in G; it is distinct from
+the printed experimental reference. The model has no pressure term,
+so the nominal source pressure of 101325 Pa needs no model correction
+from the 1 bar evaluation. Use a 500 J/mol Fe base scale for each branch
+and the same sqrt(n)/JSON-weight rule as above (n=5 for δ, 14 for liquid).
+These scales balance branches; the paper's regression scatter is not a
+row-wise uncertainty. Both branches are included or held out together.
+The liquid function is fixed; its only adjustable response in this
+residual is the very small subtraction at 298 K when kBCC is free:
+∂ΔH_liq/∂kBCC = (298.15² − 298²)/(2×1500) = 0.0298075 K.
+For Table 3 at 1808 K, ΔH_fus = H_liq(1808) − H_BCC(1808); it is
+derived from these same drops and contributes no separate objective term."""
 
 
 def table(headings, rows):
@@ -157,7 +174,8 @@ def draw_enthalpy(output, fold, scores, curves):
             for ts in segmented_grid(*limits, (1811.,)):
                 axis.plot(ts, [(thermo(phase, t)[0][1] - ref) / 1000 for t in ts],
                           color=color, linestyle=style, label=title)
-        selected = scores_for(scores, fold, "vacancy-free", branch=branch, property="HM")
+        selected = scores_for(scores, fold, "vacancy-free", branch=branch, property="HM",
+                              reference_temperature_K=None)
         for source in sorted({r["source"] for r in selected}):
             group = [r for r in selected if r["source"] == source]
             axis.scatter([r["temperature_K"] for r in group], [r["observed"] / 1000 for r in group],
@@ -170,6 +188,65 @@ def draw_enthalpy(output, fold, scores, curves):
     figure.savefig(path, dpi=145)
     plt.close(figure)
     return path
+
+
+def draw_morris(output, fold, scores, curves):
+    figure, axes = plt.subplots(2, 2, figsize=(10.8, 6.3), sharex="col", layout="constrained")
+    overlays = (
+        (fold, "installed-seed", "Installed seed", "#747474", "--"),
+        (fold + "-morris-holdout", "joint-b1.5-f1.5", "Central vacancies, Morris held out", "#16598a", ":"),
+        (fold, "joint-b1.5-f1.5", "Central vacancies, Morris included", "#ae4552", "-"),
+        (fold, "bcc-fixed-joint-b1.5-f1.5", "Central vacancies, BCC shape fixed", "#7a488b", "-."),
+    )
+    for column, (phase, branch) in enumerate(((BCC, "delta"), (LIQ, "liquid"))):
+        axis, residual_axis = axes[:, column]
+        for fit_fold, case, title, color, style in overlays:
+            selected = scores_for(scores, fit_fold, case, branch=branch, source=MORRIS_SOURCE)
+            temperature = [r["temperature_K"] for r in selected]
+            thermo = curves[fit_fold, case]
+            reference = thermo(BCC, selected[0]["reference_temperature_K"])[0][1]
+            for ts in segmented_grid(min(temperature), max(temperature), (1811.,)):
+                axis.plot(ts, [(thermo(phase, t)[0][1] - reference) / 1000 for t in ts],
+                          color=color, linestyle=style, label=title if ts[0] == min(temperature) else None)
+            residual_axis.scatter(temperature, [r["residual"] / 1000 for r in selected],
+                                  color=color, marker={"--": "x", ":": "+", "-": "o", "-.": "s"}[style],
+                                  s=27, alpha=.8)
+        axis.scatter(temperature, [r["observed"] / 1000 for r in selected],
+                     color="black", s=23, zorder=4, label="Morris Table 2")
+        axis.set_title(f"{branch} / {phase} (phase-constrained)")
+        residual_axis.axhline(0, color="#666666", linewidth=.8)
+        residual_axis.set_xlabel("Temperature (K)")
+    axes[0, 0].set_ylabel("H(T) − Hα(298 K) [kJ/mol Fe]")
+    axes[1, 0].set_ylabel("Predicted − observed [kJ/mol Fe]")
+    figure.legend(handles=axes[0, 0].get_legend_handles_labels()[0],
+                  loc="outside upper center", ncols=3, fontsize=8)
+    path = output / f"{fold}-morris.png"
+    figure.savefig(path, dpi=145)
+    plt.close(figure)
+    return path
+
+
+def morris_summary(folds, cases, scores):
+    rows = []
+    for fold in folds:
+        for name in ("installed-seed", "vacancy-free", "joint-b1.5-f1.5",
+                     "bcc-fixed-vacancy-free", "bcc-fixed-joint-b1.5-f1.5"):
+            case = cases[fold, name]
+            transition = case["transitions"][2]
+            selected = scores_for(scores, fold, name)
+            drops = [r for r in selected if r["source"] == MORRIS_SOURCE and r["initial"] is None]
+            delta = [r for r in drops if r["branch"] == "delta"]
+            liquid = [r for r in drops if r["branch"] == "liquid"]
+            fusion, = [r for r in selected if r["source"] == MORRIS_SOURCE and r["initial"] == BCC]
+            inherited_q = sum(r["Q_term"] for r in selected if r["training"] and r["source"] != MORRIS_SOURCE)
+            rows.append((fold, PLOT_CASES[name][0], numeric(inherited_q), numeric(rmse(delta), 1),
+                         numeric(rmse(liquid), 1), sum(r["stable_phase_at_T"] != BCC for r in delta),
+                         sum(r["stable_phase_at_T"] != LIQ for r in liquid),
+                         numeric(transition["T_K"]), numeric(fusion["prediction"], 1),
+                         numeric(transition["latent_H_J_mol"], 1)))
+    return table(("Fold", "Case", "Q on inherited rows", "δ H RMSE", "Liquid H RMSE",
+                  "δ drops outside stable δ (of 5)", "Liquid drops outside stable liquid (of 14)",
+                  "Predicted melt T (K)", "ΔH fusion at 1808 K", "ΔH fusion at predicted melt"), rows)
 
 
 def draw_stability(output, fold, cases, curves, reloaded_curves, exports):
@@ -239,10 +316,12 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
     cases = {(case["fold"], case["name"]): case for case in results["cases"]}
     folds = list(dict.fromkeys(fold for fold, _ in cases))
     main = folds[0]
+    morris_folds = [fold for fold, selection in results["folds"].items() if selection["train_morris"]]
     plots = []
     for fold in folds:
         plots.extend((draw_thermo(output, fold, scores, curves), draw_enthalpy(output, fold, scores, curves),
                       draw_stability(output, fold, cases, curves, reloaded_curves, results["XML_checks"])))
+    plots.extend(draw_morris(output, fold, scores, curves) for fold in morris_folds)
     plots.append(draw_occupancy(output, main, curves, benchmarks))
     hot = {"braun-holdout": "Braun–Kohlhaas (archival)", "cezairliyan-holdout": "Cezairliyan–McClure"}
     leading, fit_rows, profiles, enthalpy_rows, shrinkage_rows = [], [], [], [], []
@@ -250,7 +329,7 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
         initial = cases[fold, "vacancy-free"]
         central = cases[fold, "joint-b1.5-f1.5"]
         fixed = cases[fold, "fixed-b1.5-f1.5"]
-        held = hot[fold]
+        held = hot[fold.removesuffix("-morris-holdout")]
         delta = lambda name: rmse(scores_for(scores, fold, name, branch="delta", property="CPM", source=held))
         gamma = lambda name: rmse(scores_for(scores, fold, name, branch="gamma", property="CPM", source=held))
         leading.append((fold, held, numeric(initial["Q"]), numeric(fixed["Q"]), numeric(central["Q"]),
@@ -336,30 +415,76 @@ def write_report(output, expressions, results, scores, curves, reloaded_curves, 
     entropies = [case for (fold, name), case in cases.items() if fold == main and name.startswith("joint-")]
     bcc_ppm = sorted(case["occupancy_ppm"][BCC]["1750.0"] for case in entropies)
     fcc_ppm = sorted(case["occupancy_ppm"][FCC]["1500.0"] for case in entropies)
-    html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Fe BCC/FCC vacancy refit</title>
-<style>{HTML_STYLE}</style><body><h1>Joint BCC/FCC Fe vacancy refit</h1>
-<p><strong>Explicit vacancies did not consistently improve held-out thermochemistry.</strong>
+    if morris_folds:
+        held_case = main + "-morris-holdout"
+
+        def morris_error(fold, branch):
+            return rmse(scores_for(scores, fold, main_joint["name"], source=MORRIS_SOURCE, branch=branch))
+
+        fusion, = scores_for(scores, main, main_joint["name"], source=MORRIS_SOURCE, branch="delta–liquid")
+        fusion_input = output / "inputs" / "datasets" / results["source_files"][fusion["file"]]["path_from_unary_Fe"]
+        fusion_interval = json.loads(fusion_input.read_text())["source"]["confidence_95_half_width_J_per_mol_Fe"]
+
+        lead = f"""<p><strong>Adding the Morris drops changes the fitted δ enthalpy and exposes
+the tension with stable melting.</strong> In the main central-vacancy arm, the δ drop RMSE
+changes from {morris_error(held_case, 'delta'):.1f} (Morris held out) to
+{morris_error(main, 'delta'):.1f} J/mol Fe (included); the predicted melt shifts from
+{cases[held_case, main_joint['name']]['transitions'][2]['T_K']:.2f} to
+{main_joint['transitions'][2]['T_K']:.2f} K. With BCC shape fixed, it is
+{guarded['transitions'][2]['T_K']:.2f} K. The fixed liquid still has
+{morris_error(main, 'liquid'):.1f} J/mol Fe RMSE against the Morris liquid drops.
+Neither the liquid coefficients nor the melt temperature were fitted.</p>"""
+        enthalpy_note = """<p>Enthalpies are in J/mol Fe. Orr’s δ column is evaluated and
+the Braun latent heat remains archival in this fit. The Morris table below isolates the
+direct drop observations from those comparisons.</p>"""
+        morris_section = f"""<h2>Morris drop enthalpy and fusion</h2>
+<p>RI 6723, Table 2: rows 1–5 are δ and rows 8–21 are liquid, including both
+1869 K drops. Rows 6, 7 and 22 were partly molten and are excluded. Both branches
+share the sample ingot, apparatus calibration and α reference. Each paired
+<code>-morris-holdout</code> fold omits the entire acquisition and retains the
+same solid objective and Cp holdout. Q on inherited rows is directly comparable
+within those pairs. Scores for included drops are in-sample.</p>
+{morris_summary(folds, cases, scores)}
+<p>Enthalpy scores and fusion heats are in J/mol Fe. The Morris Table 3
+estimate at {fusion['temperature_K']:g} K is {fusion['observed']:.1f} ± {fusion_interval:.1f}
+J/mol Fe (reported 95% confidence interval). It is derived from Table 2.
+The 1808 K point was adopted for the source's pyrometer calibration.
+Phase-constrained drop predictions are shown even outside the model’s equilibrium field.</p>"""
+        first_priority = """Test an independent δ and liquid drop series, starting
+with Ferrier–Olette after checking overlap with their 1959 work. Use whole-acquisition
+holdouts to test whether the separate liquid enthalpy bias is reproducible. Before
+adding host flexibility, review both branch enthalpies jointly with fusion heat
+and stable melting; a lower phase-constrained δ error can accompany early melting."""
+    else:
+        lead = f"""<p><strong>Matched occupied and explicit-vacancy fits.</strong>
 With both host slopes free, the central arm changes main-fold Q from
-{main_reference['Q']:.3f} to {main_joint['Q']:.3f}, while both held-out Cp errors grow.
-More importantly, its predicted melting point is {main_joint['transitions'][2]['T_K']:.2f} K
-in the main fold and {alternate_joint['transitions'][2]['T_K']:.2f} K in the reverse fold.
-Fixing the BCC host slope restores {guarded['transitions'][2]['T_K']:.2f} K without
-fitting the melt, with almost no gain from central vacancies in the main-fold objective.
-Across the entropy grid, BCC spans {bcc_ppm[0]:.1f}–{bcc_ppm[-1]:.1f} ppm at 1750 K
+{main_reference['Q']:.3f} to {main_joint['Q']:.3f}. Its predicted melting point is
+{main_joint['transitions'][2]['T_K']:.2f} K in the main fold and
+{alternate_joint['transitions'][2]['T_K']:.2f} K in the reverse fold.
+Fixing the BCC host slope gives {guarded['transitions'][2]['T_K']:.2f} K
+without fitting the melt.</p>"""
+        enthalpy_note = """<p>Enthalpies are in J/mol Fe. Orr’s δ column is evaluated;
+the Braun latent heat is an archival comparison.</p>"""
+        morris_section = ""
+        first_priority = """Check the high-T δ source disagreement with primary
+Braun–Kohlhaas pages and independent δ drop enthalpies (Morris and Olette–Ferrier).
+Compare phase-resolved Cp and H jointly with whole-source holdouts and melting held out."""
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Fe BCC/FCC vacancy refit</title>
+<style>{HTML_STYLE}</style><body><h1>Joint BCC/FCC Fe vacancy refit</h1>{lead}
+<p>Across the entropy grid, BCC spans {bcc_ppm[0]:.1f}–{bcc_ppm[-1]:.1f} ppm at 1750 K
 and FCC {fcc_ppm[0]:.1f}–{fcc_ppm[-1]:.1f} ppm at 1500 K. The calorimetry does not
 resolve which vacancy population is correct.</p>
 <p>Detached, unapproved unary assessment. The central entropy arm is a specified comparison, not
-a selected estimate. The two fits use different high-temperature source selections, so compare Q
-only within one fold. The installed seed has prior historical data exposure; holdouts here are
+a selected estimate. Total Q is comparable only within one fold. The installed seed has prior historical data exposure; holdouts here are
 out of the stated objective, not blinded against the historical assessment.</p>{overview}
 <p>The main fold trains on the primary pulse data and withholds Braun’s archival data.
-The reverse fold is a sensitivity because Braun’s source pixels and primary pages are unresolved.
+The reverse fold is a sensitivity because the archived Braun points lack a verified pixel/replicate map.
 It admits Braun’s γ/δ Cp only and excludes all Cezairliyan Cp. The α/γ Rogez record was repaired at the
 source: the old file used gross sample-plus-apparatus Cp. The corrected specimen-only rows and its
 three α→γ latent heat measurements enter both folds; its exact λ peak is comparison only.
 Desai’s δ curve reuses the pulse data; Orr’s H is evaluated; neither counts as independent
 δ enthalpy validation. Anderson’s individual-temperature entries are an archival γ check.</p>
-<h2>Equations, scales and reference</h2><pre>{escape(EQUATIONS)}</pre>
+<h2>Equations, scales and reference</h2><pre>{escape(EQUATIONS + (MORRIS_EQUATIONS if morris_folds else ''))}</pre>
 <details><summary>Exact occupied baseline Gibbs expressions, including fixed magnetic, vibrational and two-state terms</summary>
 <pre>{escape(terms)}</pre></details>
 <h2>Fit results and phase boundaries</h2>{shrinkage}
@@ -368,10 +493,7 @@ fits compare phase-constrained δ predictions against Cp even when their
 own equilibrium predicts liquid. Those points do not validate the stable
 δ field. Freezing the BCC host slope isolates the extent to which smooth
 host extrapolation, rather than vacancy physics, drove the melting error.</p>
-{enthalpies}
-<p>Enthalpy quantities are in J/mol Fe. Orr’s δ column is evaluated; the
-Braun latent heat is an archival comparison. No independent measured δ enthalpy
-series enters this fit.</p>
+{enthalpies}{enthalpy_note}{morris_section}
 <details><summary>All fitted coefficients and crossings</summary>{parameters}</details>
 <p>Temperatures are the model’s roots, not the temperatures where the residuals are evaluated.
 The solid comparison temperatures are in the fit even when their latent heat is withheld.
@@ -398,9 +520,7 @@ seed and fixed-host overlay use their evaluated equations. The reloaded crossing
 also use an independent native composition grid: the default isolated phase grid can
 miss sub-ppm vacancy minima at α→γ.</p>{images}
 <h2>Ranked improvements</h2>
-<ol><li>Resolve the high-T δ source disagreement before adding flexibility: obtain primary
-Braun–Kohlhaas pages and independent δ drop enthalpies (Morris and Olette–Ferrier).
-Re-evaluate phase-resolved Cp and H jointly with both whole-source folds and melting held out.</li>
+<ol><li>{first_priority}</li>
 <li>Recover independent high-temperature transition calorimetry from Sale–Normanton and
 Cezairliyan–McClure (1975). Test the γ→δ latent heat and transition without reusing the
 same selected fixed point for validation.</li>
@@ -418,7 +538,7 @@ the model-selection document. Use a fresh output directory. The same script also
 the original dataset tree rooted at <code>datasets/1-unary/Fe</code>.</p>
 <pre>PYTHONHASHSEED=0 PYTHONPATH=. python "$bundle/inputs/FE-fit-joint-vacancies.py" \\
   --datasets "$bundle/inputs/datasets" --seed "$bundle/inputs/seed.xml" \\
-  --control "$bundle/inputs/control" --output /path/to/new-run</pre>
+  --control "$bundle/inputs/control"{' --include-morris' if morris_folds else ''} --output /path/to/new-run</pre>
 <p>The manifest hashes the exported XML, inputs, plots, traces and report. Full weighted residuals
 and coefficients are in <code>residuals.csv</code> and <code>results.json</code>.
 XML parity is for this unary trial and does not establish suitability in Fe–C.</p></body></html>"""

@@ -83,3 +83,36 @@ high-temperature enthalpies are separate comparison groups, with
 \(H_{\rm BCC}(298.15)\) as the common zero. No cross-data pressure
 correction is made: phase comparisons and the unary phase sequence are
 at 1 bar, with no model pressure term over this scope.
+
+## Morris drop-enthalpy refit
+
+With `--include-morris`, add the five δ and fourteen liquid single-phase
+Table 2 drops from [RI 6723](https://hdl.handle.net/2027/mdp.39015078525220).
+Use the validated JSON values and their printed 298 K α-Fe reference:
+\(H_\phi(T)-H_{\rm BCC}(298\,\mathrm K)\), with the observed hot branch
+constrained, and vacancies relaxed where modeled. Stock ESPEI's generic DH
+interpretation does not supply this shared reference. Use the existing
+occupied ESPEI HM evaluator for both nodes and add the relaxed corrections
+before differencing. Keep 298.15 K as the host-shape anchor; no pressure,
+temperature-scale, or further unit conversion is applied. The nominal source
+pressure is 101325 Pa and the model is pressure-independent here.
+
+Use the existing 500 J/mol Fe drop-enthalpy comparison scale and multiply by
+\(\sqrt{n_{\rm branch}}/w_{\rm JSON}\) in the fit, so the 14 liquid drops do
+not dominate the five δ drops by count alone. Treat neither this scale nor
+the paper's branch regression scatter as an experimental uncertainty.
+Keep both branches together in whole-acquisition holdouts, using paired
+controls under both original high-T Cp splits. The three partially melted
+drops have no phase fractions and are excluded. The fitted Table 3 fusion
+heat is a dependent cross-check at the adopted 1808 K calibration point,
+which is not a temperature target.
+
+The Morris data add constraints on integrated thermochemistry; they do not
+motivate adding a Cp or vacancy term. Keep the liquid shape and its Gibbs
+reference fixed in this matched trial. The liquid drop residuals are scored,
+but have essentially no fit leverage except the tiny model reference
+subtraction at 298 K when the BCC slope is free. In the fixed-BCC-shape
+arms neither branch can constrain any of the released FCC coefficients.
+Compare phase-constrained scores with the predicted stable phase at
+each drop, the melt crossing, the fusion enthalpy and the γ→δ latent heat
+before interpreting a drop-enthalpy gain.

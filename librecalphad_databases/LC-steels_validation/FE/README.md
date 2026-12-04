@@ -86,7 +86,8 @@ fe=librecalphad_databases/LC-steels_validation/FE
 PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-joint-vacancies.py" \
   --datasets ../ESPEI-datasets/datasets/1-unary/Fe \
   --seed librecalphad_databases/LC-steels-thermo.xml \
-  --control "$fe/vacancies-001" --output "$fe/vacancies-joint-001"
+  --control "$fe/vacancies-001" --include-morris \
+  --output "$fe/vacancies-joint-002-morris"
 ```
 
 Choose a fresh output directory and use the verified `vacancies-001`
@@ -94,6 +95,12 @@ control. The run writes a standalone HTML report, observation-level residuals,
 paired ESPEI traces, detached XML checks, and hashes. The input snapshot
 contains the files needed for replay. The XML candidates are for unary Fe
 review only.
+
+`--include-morris` fits the five δ and fourteen liquid Table 2 enthalpy
+drops on their common 298 K α-Fe reference. Each high-temperature Cp
+split is rerun with both Morris branches held out as one acquisition.
+The liquid Gibbs function is fixed and the melting temperature is a
+check. Omit the flag for the original source selection.
 
 ## Installed Fe evidence archives
 

@@ -57,3 +57,32 @@ def test_joint_response_anchors_reference_and_handles_latent_heat_sign(trial):
     row = trial["Observation"]("dummy.json", 1, "synthetic", "gamma–delta", "HM", bcc, fcc,
                                t, 0, 1, 80, "training")
     assert dict(row.terms()) == {(bcc, t, "HM"): 1, (fcc, t, "HM"): -1}
+
+
+def test_morris_drops_share_printed_alpha_reference_and_training_scope(trial):
+    bcc, _, liquid = trial["PHASES"]
+
+    class Records:
+        def read(self, filename, *, disabled=False):
+            if filename.endswith("table-3.json"):
+                assert disabled
+                return {"conditions": {"T": [1808]}, "values": [[[13800.]]]}
+            phase = bcc if f"-{bcc}-" in filename else liquid
+            return {
+                "phases": [phase], "output": "DH", "bibtex": "MorrisFoersterSchultzZellars1966",
+                "conditions": {"T": [1750 if phase == bcc else 1850], "P": 101325},
+                "values": [[[60000.]]],
+                "source": {"reference_phase": bcc, "reference_temperature_K": 298,
+                           "basis": "enthalpy, J/mol Fe"},
+            }
+
+    delta, melt, fusion = trial["morris_observations"](Records())
+    assert dict(delta.terms()) == {(bcc, 1750, "HM"): 1, (bcc, 298, "HM"): -1}
+    assert dict(melt.terms()) == {(liquid, 1850, "HM"): 1, (bcc, 298, "HM"): -1}
+    assert dict(fusion.terms()) == {(liquid, 1808, "HM"): 1, (bcc, 1808, "HM"): -1}
+    assert len({row.source for row in (delta, melt, fusion)}) == 1
+    for train_morris, expected in ((False, [False, False, False]), (True, [True, True, False])):
+        assert [trial["is_training"](row, "pulse", train_morris=train_morris)
+                for row in (delta, melt, fusion)] == expected
+    liquid_response = sum(sign * trial["host_response"](*node) for node, sign in melt.terms())
+    np.testing.assert_allclose(liquid_response, [0.0298075, 0, 0, 0])
