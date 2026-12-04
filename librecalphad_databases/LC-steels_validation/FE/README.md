@@ -70,6 +70,31 @@ on the trapping model. It cannot identify absolute vacancy fractions or
 formation entropy without a separate capture calibration, and supplies no
 heat-capacity or binary Fe–C constraint.
 
+### Matched BCC/FCC refit
+
+[`FE-fit-joint-vacancies.py`](FE-fit-joint-vacancies.py) compares an occupied
+host refit with fixed-host and joint explicit Fe-site vacancies. See the
+[model and source selection](joint-vacancy-model-selection.md). Both
+solid branches use a common α-Fe reference. The main fold withholds all
+Braun calorimetry from the objective; the reverse fold withholds both
+Cezairliyan–McClure specimens and uses Braun γ/δ archival Cp as sensitivity.
+The BCC-shape-fixed comparison isolates melting drift while keeping the
+melt temperature out of the objective.
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/FE
+PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-joint-vacancies.py" \
+  --datasets ../ESPEI-datasets/datasets/1-unary/Fe \
+  --seed librecalphad_databases/LC-steels-thermo.xml \
+  --control "$fe/vacancies-001" --output "$fe/vacancies-joint-001"
+```
+
+Choose a fresh output directory and use the verified `vacancies-001`
+control. The run writes a standalone HTML report, observation-level residuals,
+paired ESPEI traces, detached XML checks, and hashes. The input snapshot
+contains the files needed for replay. The XML candidates are for unary Fe
+review only.
+
 ## Installed Fe evidence archives
 
 Each Git-tracked archive preserves the selected Cp/Gibbs pair, its supporting

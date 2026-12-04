@@ -1,0 +1,85 @@
+# Detached BCC/FCC Fe vacancy refit: model and evidence
+
+**Question.** Do thermal Fe-site vacancies add predictive information to a
+matched refit of the occupied α/δ BCC and γ FCC thermochemistry? The trial
+starts from the occupied LC-steels endmembers, not from a new absolute
+reference. Pure liquid Fe supplies an unchanged stability comparator.
+
+## Model
+
+- Freeze the seed lattice Einstein temperatures (effective vibrational
+  frequencies), corrected-engine Xiong magnetic terms (bulk magnetic
+  ordering), and the FCC two-state Gibbs term (magnetic excitation, in
+  Gibbs form). Preserve the seed electronic and anharmonic polynomial as
+  the initial shape. Use the same engine and frozen contributions in every
+  arm; there is no fit of the Curie anomaly, the FCC excitation spectrum,
+  or separate electronic and dilational effects.
+- Allow one smooth correction \(k_\phi T/1500\,\mathrm K\) to each
+  occupied Cp. A term linear in T captures a leading Sommerfeld electronic
+  contribution and can absorb leading high-temperature dilational/
+  anharmonic discrepancies; it is an effective slope correction, not
+  identification of either mechanism. The corrected Rogez α/γ and
+  Cezairliyan–McClure γ/δ measurements give the comparison range
+  (800–1800 K). Preserve the seed BCC H and S at 298.15 K by using
+  \(-k_\phi(T-298.15)^2/(2\cdot1500)\) in G. Release FCC relative
+  intercept and slope about 1400 K to calibrate α→γ and γ→δ with a
+  fixed common reference. Neither this approximation nor the
+  extrapolated FCC model re-assesses third-law behavior.
+- Add an ideal mixing entropy on the **Fe** sublattice, a positive
+  empty-lattice energy \(A\), and one CEF interaction \(L=G_f-A\) per
+  phase. This reproduces the prescribed isolated-defect Gibbs energy in
+  the dilute limit after normalizing by the occupied fraction. The
+  interstitial sublattice stays all VA. Ignore defect clusters and
+  pressure derivatives. BCC uses the same cubic magnetic interpolation
+  and De Schepper enthalpy reductions as `vacancies-001`; extending the
+  PM BCC limit into δ is an assumption. The independent Schaefer γ
+  trapping reduction is a conditional enthalpy proxy for FCC, not
+  a direct \(G_f\) or absolute occupancy measurement. Use a constant
+  FCC enthalpy and entropy over the measured γ window; predictions
+  outside it are metastable sensitivities.
+- Vary each phase's nonconfigurational entropy independently at
+  \(S_f/R=0,1.5,3\); these are sensitivity values, not estimated
+  uncertainties. Retain a separate test at \(A=2\,T\)
+  J/mol sites for \(T\) in K, with \(G_f\) and the host fixed.
+  Hatcher's harmonic α-Fe entropy cannot be directly transferred to
+  δ/γ, and Li/Schneider's partly shared spin models do not determine
+  the nonmagnetic term. Keep their magnetic contributions and conditional
+  positron occupancies outside the objective. Do not fit a new magnetic
+  entropy law in this first matched trial.
+
+## Fitting and source roles
+
+The [thermochemistry crosswalk](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Fe-solid-calorimetry-crosswalk.md)
+documents conventions, provenance and open primary sources. Pre-fit only
+the occupied Cp slope with the Cp candidate adapter, then jointly fit
+the four named host corrections with phase thermochemistry and the same
+source weights in all matched arms. Run a vacancy-free host refit, add the
+fixed vacancy profiles to that host, and refit the same four coefficients
+conditional on each profile. Use the ESPEI fixed-configuration
+thermochemistry evaluator on the occupied host and add the exact relaxed
+vacancy H/Cp differences where applicable. Use the equality of isolated
+phase G at the two selected Benz–Elliott fixed points; the melting
+temperature remains out of the objective. The normal ESPEI ZPF solver
+does not provide a signed unary phase-crossing residual at these fixed
+compositions. Use a deterministic reference and ESPEI's ensemble optimizer
+on the same objective.
+
+Also repeat the vacancy-free and central-vacancy fits with the BCC slope
+fixed at zero. This tests whether preserving the original occupied BCC
+shape and its integrated melting reference removes drift without calibrating
+to the held melt point. The FCC slope/intercept/entropy have the same
+meaning, bounds, and rows as in the four-coefficient runs.
+
+Train on corrected Rogez α/γ and Cezairliyan–McClure γ/δ Cp; take out
+the narrow Curie peak row for comparison because the bulk magnetic shape
+is fixed. Allotrope enthalpies from Rogez report α→γ; keep the Braun
+α→γ and γ→δ values and selected Orr thermochemistry as comparison.
+Use the whole archival Braun γ/δ Cp group as qualified holdout and
+reverse the high-T source selection in a separate **sensitivity**, using
+the archived Braun γ/δ Cp and withholding all Cezairliyan Cp (both
+specimens). Braun has no verified point/pixel map and is not a basis for
+promotion. Anderson's measurement-like subset and Orr's evaluated
+high-temperature enthalpies are separate comparison groups, with
+\(H_{\rm BCC}(298.15)\) as the common zero. No cross-data pressure
+correction is made: phase comparisons and the unary phase sequence are
+at 1 bar, with no model pressure term over this scope.
