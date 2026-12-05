@@ -1,10 +1,50 @@
-# Fe heat-capacity fitting
+# Unary Fe validation
 
-Save new Fe Cp and Gibbs-energy candidate bundles in separate run directories
-under this Fe validation folder. By default, keep the three most recent complete
-bundles per phase and fit type; see the shared
+## Retained evidence
+
+[`fe-validation-evidence.tar.xz`](fe-validation-evidence.tar.xz) is the
+Git-tracked evidence archive for unary Fe. It carries forward the latest
+detached condensed fit and its checks, plus the current installed BCC, FCC,
+liquid, and Nave Fe I gas fit evidence. The detached fit is a comparison
+reference; it has no installation approval.
+
+From the database repository root, extract and verify the archive, then open
+the reports in a browser:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/FE
+evidence=$(mktemp -d)
+tar -xJf "$fe/fe-validation-evidence.tar.xz" -C "$evidence"
+(cd "$evidence" && shasum -a 256 -c SHA256SUMS)
+```
+
+`SHA256SUMS` covers every evidence file. The original reports, manifests,
+and receipts retain their original bytes. The table paths are relative
+to the extracted archive:
+
+| Detached evidence | Standalone report |
+| --- | --- |
+| Frozen-\(C_p\) Gibbs fit, six source splits | `detached/gibbs-joint-006-fixed-cp/report.html` |
+| Desai \(C_p\) parent and matched vacancy sensitivities | `detached/gibbs-joint-006-fixed-cp/inputs/desai-parent/report.html` |
+| Independent Pattison–Willows drops | `detached/gibbs-joint-006-pattison-review/report.html` |
+| Maier and Schaefer Doppler δ holdout | `detached/vacancies-doppler-002/report.html` |
+| Fixed BCC vacancy control used by the Doppler review | `detached/vacancies-001/report.html` |
+
+The Desai parent in the Gibbs bundle is the complete original bundle;
+its separate loose copy was redundant. The full BCC control is kept because
+the embedded Desai input contains only its manifest and CSVs, while Doppler
+replay also needs the control XMLs and saved helper.
+
+| Removed from the FE folder | Where its conclusions or lineage are recorded |
+| --- | --- |
+| `vacancies-joint-001`, `vacancies-joint-002-morris`, `vacancies-joint-003-melt`, `vacancies-joint-004-ferrier` | The [model-selection record](joint-vacancy-model-selection.md) and retained Desai report trace the progression from fixed liquid through the Morris drops, imposed melting, reciprocal Ferrier holdouts, and Desai A4 controls. Earlier driver revisions are `dc5be64`, `4582009`, `c465944`, and `e436499`. |
+| `vacancies-doppler-001` | `vacancies-doppler-002` preserves the signal comparison and identifies the literature curves as shape proxies with no absolute occupancy. Their published activation energies use δ data, so their α-only response fits are not independent δ tests. |
+| Five previous `*-installed-fit.tar.xz` files | The current four installed evidence sets are consolidated below. The superseded empirical gas archive is available in Git at `ceb8ff4`, alongside the four original archives. |
+
+Save new Fe Cp and Gibbs-energy candidate bundles in separate run directories.
+For ongoing fitting, see the shared
 [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention)
-for overrides, promotion, and dependencies.
+for history limits, promotion, and dependencies.
 
 ## Frozen-Cp Gibbs-energy review
 
@@ -19,29 +59,65 @@ after unary XML export. See
 [model selection](joint-vacancy-model-selection.md#frozen-cp-gibbs-energy-review)
 for the comparisons and scope.
 
+From the database repository root, with the archived environment versions
+listed in the report, replay from the extracted inputs into fresh directories:
+
 ```sh
-fe=librecalphad_databases/LC-steels_validation/FE
-PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-fixed-energy.py" \
-  --parent "$fe/vacancies-joint-005-desai" --output "$fe/gibbs-joint-006-fixed-cp"
+fit="$evidence/detached/gibbs-joint-006-fixed-cp"
+pattison="$evidence/detached/gibbs-joint-006-pattison-review"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0
+PYTHONPATH=. python "$fit/inputs/FE-fit-fixed-energy.py" \
+  --parent "$fit/inputs/desai-parent" --output "$evidence/frozen-cp-replay"
+PYTHONPATH=. python "$pattison/inputs/review.py" \
+  --parent "$fit" --datasets "$pattison/inputs/datasets" \
+  --output "$evidence/pattison-replay"
 ```
 
-The output directory must be new. Its standalone report and manifest
-include replay instructions and the verified parent snapshot.
+### Open issues and next evidence
 
-The local `gibbs-joint-006-pattison-review/report.html` checks 34 independent
-Pattison–Willows γ, δ and liquid drops at their original 273.15 K reference
-with no refit. Their same-drop regression gives 15.30 kJ/mol Fe for fusion
-against the fixed model's 13.69 kJ/mol at the source temperature.
-Separately, at 1811 K and nominal 101325 Pa, the reloaded main
-`braun-holdout-evaluated/fixed-shape-trf.xml` gives
-\(H_\ell-H_\delta=13.7064\) kJ/mol Fe, within the
-[Kawamoto et al. (2024)](https://doi.org/10.2355/isijinternational.ISIJINT-2024-053)
-indirect estimate of \(12.7\pm2.2\) kJ/mol (coverage factor 2).
-This is a phase-constrained enthalpy difference at their adopted calibration
-temperature, not a melting-point fit. The comparison record is
-`ESPEI-datasets/datasets/1-unary/Fe/evaluated/FE-LEVITATION_FUSION_DH_Kawamoto2024-table-2.json`
-at `cb5bdb8`. The source borrows liquid \(C_p\) to calculate fusion from
-its hypercooling limit. Neither comparison changes the fit inputs.
+1. **Liquid enthalpy versus fusion.** The main fit predicts 13.7005 kJ/mol Fe at
+   the imposed 1809.15 K melt. Raising liquid enthalpy by 0.700 kJ/mol to match
+   Vollmer worsens the Morris, Ferrier–Olette, and Schaefers liquid drop scores.
+   Reciprocal Morris/Ferrier holdouts give 347/525 J/mol Fe liquid RMSE,
+   respectively; Schaefers gives 550 J/mol Fe in the main fit. The 34
+   independent Pattison–Willows drops have original ITS-48 temperatures and
+   a 273.15 K α reference. Their γ/δ/liquid RMSEs are 1.140/1.154/0.586
+   kJ/mol Fe, all positively biased. Their same-drop fusion reduction gives
+   15.302 kJ/mol Fe versus 13.691 from the model at 1806.15 K; the reduction
+   is not independent of their drops. Separately, the main reloaded XML gives
+   a phase-constrained 13.7064 kJ/mol Fe at 1811 K and nominal 101325 Pa,
+   within [Kawamoto et al.](https://doi.org/10.2355/isijinternational.ISIJINT-2024-053)'s
+   indirect \(12.7\pm2.2\) kJ/mol (coverage factor 2). The validated
+   `FE-LEVITATION_FUSION_DH_Kawamoto2024-table-2.json` record
+   (ESPEI-datasets `cb5bdb8`) borrows liquid Cp and adopts 1811 K; it is
+   neither a new heat-capacity observation nor a new melt anchor. Recover
+   Treverton–Margrave and reconcile the related reports, Barth's temperature
+   origin, and the 1959/1962 Ferrier lineage. Verify Sugie's liquid Cp
+   measurement range before assigning more weight to the indirect fusion
+   estimate. Test residual slopes across independent drop series before
+   releasing a liquid Cp term.
+2. **Solid transition heats and source overlap.** The main fit yields
+   A3 at 1183.598 K / 953.8 J/mol Fe and A4 at 1666.349 K / 806.4 J/mol Fe.
+   The 1667 K / 850 ± 80 J/mol Fe Desai selection partly shares Braun
+   evidence; Sale–Normanton's quoted 765 ± 22 J/mol Fe is a sensitivity.
+   The two pulse publications also share a melting plateau. Recover the
+   Dench–Kubaschewski and Sale–Normanton primary pages and resolve the pulse
+   run crosswalk before changing either anchor. The FCC enthalpy offset moves
+   the two latent heats in opposite directions. Reopen a solid Cp shape only
+   if independent data show a consistent temperature-dependent discrepancy.
+3. **Vacancy identifiability.** Central vacancies lower the in-sample score
+   in just two of six frozen-Cp folds. Separately fitted detector responses
+   absorb the vacancy scale in the Doppler comparison; α-only response fits
+   extrapolate poorly to δ. The BCC formation enthalpy is not a δ-only
+   measurement, the FCC proxy is conditional, and neither total formation
+   entropy nor absolute Fe capture is calibrated. Keep the entropy grid
+   and alternative empty-lattice case as sensitivities. Seek phase-specific
+   defect and capture evidence before adding a vacancy-dependent magnetic term.
+
+The [Fe source checklist](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/future-sources/Fe.md)
+and [solid calorimetry crosswalk](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Fe-solid-calorimetry-crosswalk.md)
+track source access, temperature/reference conventions, and shared evidence.
+The condensed fit has no alloy validation or third-law calibration.
 
 ## Detached BCC Fe-site vacancy trial
 
@@ -92,11 +168,11 @@ comparisons, not additional thermodynamic fits. Holding δ out of a response
 fit does not remove δ evidence from the published activation enthalpy.
 
 ```sh
-fe=librecalphad_databases/LC-steels_validation/FE
-PYTHONPATH=. python "$fe/FE-check-vacancy-doppler.py" \
-  --parent "$fe/vacancies-001" \
-  --datasets ../ESPEI-datasets/datasets/1-unary/Fe/evaluated \
-  --output "$fe/vacancies-doppler-002"
+doppler="$evidence/detached/vacancies-doppler-002"
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python "$doppler/FE-check-vacancy-doppler.py" \
+  --parent "$evidence/detached/vacancies-001" \
+  --datasets "$doppler/source-json" \
+  --output "$evidence/doppler-replay"
 ```
 
 Use a trusted parent bundle: the command verifies the selected parent hashes
@@ -119,19 +195,19 @@ The fixed-liquid controls, including the BCC-shape-fixed comparison,
 leave melting as a check.
 
 ```sh
-fe=librecalphad_databases/LC-steels_validation/FE
-PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-joint-vacancies.py" \
-  --datasets ../ESPEI-datasets/datasets/1-unary/Fe \
-  --seed librecalphad_databases/LC-steels-thermo.xml \
-  --control "$fe/vacancies-001" --include-morris --constrain-melt \
-  --output "$fe/vacancies-joint-003-melt"
+bundle="$evidence/detached/gibbs-joint-006-fixed-cp/inputs/desai-parent"
+PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$bundle/inputs/FE-fit-joint-vacancies.py" \
+  --datasets "$bundle/inputs/datasets" --seed "$bundle/inputs/seed.xml" \
+  --control "$bundle/inputs/control" \
+  --include-morris --constrain-melt --include-ferrier --desai \
+  --output "$evidence/desai-replay"
 ```
 
-Choose a fresh output directory and use the verified `vacancies-001`
-control. The run writes a standalone HTML report, observation-level residuals,
-paired ESPEI traces, detached XML checks, and hashes. The input snapshot
-contains the files needed for replay. The XML candidates are for unary Fe
-review only.
+Choose a fresh output directory. The replay uses the verified snapshot of
+the `vacancies-001` control. The run writes a standalone HTML report,
+observation-level residuals, paired ESPEI traces, detached XML checks, and
+hashes. The input snapshot contains the files needed for replay. The XML
+candidates are for unary Fe review only.
 
 `--include-morris` fits the five δ and fourteen liquid Table 2 enthalpy
 drops on their common 298 K α-Fe reference. Each high-temperature Cp
@@ -146,19 +222,17 @@ liquid drops are comparison-only, including their undercooled points.
 Omit `--constrain-melt` for
 the fixed-liquid Morris refit, or both flags for the original source selection.
 
-## Installed Fe evidence archives
+## Installed Fe evidence
 
-Each Git-tracked archive preserves the selected Cp/Gibbs pair, its supporting
-evidence, and the original standalone review and installation receipt.
-Superseded and incomplete runs are not retained in these archives. The
-following paths are relative to the root of each archive:
+These are the installed pairs, with their reviews and receipts. Each phase
+directory preserves the original archive's internal paths:
 
-| Phase | Archive | Standalone review |
+| Phase | Installed Cp / Gibbs pair | Standalone review (relative to extracted archive) |
 | --- | --- | --- |
-| BCC | [`fe-bcc-installed-fit.tar.xz`](fe-bcc-installed-fit.tar.xz) | `fe-bcc-assessment/report.html` |
-| FCC | [`fe-fcc-installed-fit.tar.xz`](fe-fcc-installed-fit.tar.xz) | `fe-fcc-assessment/report.html` |
-| Liquid | [`fe-liquid-installed-fit.tar.xz`](fe-liquid-installed-fit.tar.xz) | `fe-liquid/gibbs-001/report.html` |
-| Gas | [`fe-gas-installed-fit.tar.xz`](fe-gas-installed-fit.tar.xz) | `fe-gas/implementation-report-001/report.html` |
+| BCC | `fe-bcc-003` / `fe-bcc-thermo-004` | `installed/bcc/fe-bcc-assessment/report.html` |
+| FCC | `cp` in `fe-fcc-bendick-high-sensitivity-001` / its corrected Gibbs stage | `installed/fcc/fe-fcc-assessment/report.html` |
+| Liquid | `cp-001` / `gibbs-001` | `installed/liquid/fe-liquid/gibbs-001/report.html` |
+| Gas | `cp-004` / `gibbs-002` | `installed/gas/fe-gas/gibbs-002/report.html` |
 
 ### Magnetic convention of the installed fits
 
@@ -167,7 +241,7 @@ following paths are relative to the root of each archive:
 | `BCC_A2` (`fe-bcc-003` / `fe-bcc-thermo-004`) | **Previous**: Xiong as implemented in pycalphad 0.11.2 |
 | `FCC_A1` (`fe-fcc-bendick-high-sensitivity-001`) | **Previous**: Xiong as implemented in pycalphad 0.11.2, even though the magnetic coefficients were fixed |
 | `LIQUID` (`cp-001` / `gibbs-001`) | **Previous**: Xiong as implemented in pycalphad 0.11.2 |
-| `GAS` (`cp-002` / `gibbs-002`) | No Xiong term; its Gibbs calibration used the installed liquid as the comparator |
+| `GAS` (`cp-004` / `gibbs-002`) | No Xiong term; its Gibbs calibration used the installed liquid as the comparator |
 
 The previous convention placed the low-temperature \(\tau^{21}/1617\) term
 outside the \(0.63570895(1/p-1)\) multiplier. **New fits use the corrected
@@ -179,31 +253,21 @@ or changed. Use the recorded software for historical replay. When reassessing
 these fits, compare a new candidate against the archived baseline and review
 any effect on the Gibbs calibration before changing an installed reference.
 
-From the repository root, list an archive, extract its standalone review, or
-unpack all members into a fresh directory. For example, for BCC:
+### Replay limitations
 
-```sh
-fe=librecalphad_databases/LC-steels_validation/FE
-archive="$fe/fe-bcc-installed-fit.tar.xz"
-scratch=$(mktemp -d)
-tar -tJf "$archive"
-tar -xOJf "$archive" fe-bcc-assessment/report.html > "$scratch/fe-bcc-report.html"
-mkdir "$scratch/bundles"
-tar -xJf "$archive" -C "$scratch/bundles"
-```
+Paths below are relative to each `installed/<phase>/` directory.
+Historical labels and references describe the stages as originally reviewed.
 
-Open the extracted HTML in a browser. The original reports and retained
-manifests were not rewritten; historical labels and references describe
-the stages as originally reviewed, not what is retained today.
-
-- **BCC:** `fe-bcc-assessment/index.md` maps the selected pair and receipt;
+- **BCC:** `fe-bcc-assessment/index.md` maps the selected pair and receipt.
+  The selected Cp candidate did not converge; its export, reference, and
+  thermochemical discrepancies remain in the all-phase review. The
   `inventory.json` records the old `candidate-results/` paths and external
   dependencies, which were not moved. For a replay that expects the old
-  workspace layout, extract into `librecalphad/libreCalphad/databases/LC-steels_validation/FE`
-  at the recorded pre-split revision within a scratch
-  workspace. Use the inventory's `compatibility_symlinks` map to recreate
-  the `candidate-results/` aliases there. Existing local aliases in the
-  live workspace do not resolve while the loose tree is archived.
+  workspace layout, place `fe-bcc-assessment/` under
+  `librecalphad/libreCalphad/databases/LC-steels_validation/FE` at the
+  recorded pre-split revision within a scratch workspace. Use the
+  `compatibility_symlinks` map to recreate the `candidate-results/` aliases
+  there and supply the recorded external inputs.
 - **FCC:** The selected fit, detached preview, final review, and installation
   receipt retain their workspace-relative paths. The retained members and
   selected manifest paths are listed in `fe-fcc-assessment/installed-evidence.json`.
@@ -217,10 +281,10 @@ the stages as originally reviewed, not what is retained today.
   that complete original baseline and will not run from the pruned archive.
   The successful native export, installed Cp/Gibbs pair, reviews, and receipt
   are intact.
-- **Gas:** To replay the installed candidate, use the extracted `fe-gas/`
-  directory in place of the path in `fe-gas/index.md` and write outputs to a
-  separate scratch directory. The index's superseded-run paths no longer
-  exist, and the Fe recovery archive was removed.
+- **Gas:** The Nave replay below uses its own frozen inputs, including the
+  pre-installation empirical gas comparator and the fixed-temperature,
+  fixed-pressure coexistence targets. The empirical fit bundle itself is
+  superseded. The neutral partition sum does not validate real alloy vapor.
 
 ## Installed FCC Fe assessment
 
@@ -440,7 +504,8 @@ Cp parameter is used. Cp RMSE is 0.00965 J/(mol Fe·K) against Hultgren at
 298.15–3200 K. At 6000 K the model gives 38.217 J/(mol Fe·K) versus
 39.853 in JANAF.
 
-The tracked [Nave Fe GAS archive](fe-gas-nave-installed-fit.tar.xz) contains:
+The `installed/gas/` directory of the [evidence archive](#retained-evidence)
+contains:
 
 - `fe-gas/cp-004/`: fixed-level Cp review and Handbook comparison.
 - `fe-gas/gibbs-002/`: affine calibration, replay, and reviewed XML and registry.
@@ -453,43 +518,15 @@ checks cover G/H/S/Cp at 664 temperatures, ideal mixing, and both pure
 endpoints, including with unpatched pycalphad 0.12.0. They do not validate
 real alloy vapor.
 
-### Previous empirical Fe GAS model
+### Superseded empirical Fe GAS comparator
 
-The tracked [previous gas archive](fe-gas-installed-fit.tar.xz)
-includes the original `fe-gas/index.md`, reports, and replay commands.
-The former pair was `cp-002` / `gibbs-002` within that archive. It used all
-31 active Hultgren1973 atomic Fe
-GAS Cp rows at 298.15–3200 K, per mole of Fe atoms, with no synthetic
-targets or magnetism. The fixed monatomic \(5R/2\) translational baseline
-plus fitted polynomial and native two-state terms gives 0.117 J/(mol Fe·K)
-in-sample RMSE, versus 0.688 for the superseded Einstein trial. The
-former model overshot comparison-only JANAF Cp at 6000 K by
-5.86 J/(mol Fe·K). The superseded trial and incomplete attempts were removed;
-the installed review still records the comparison.
-
-The combined pre-calibration report is `fe-gas/energy-baseline-002/report.html`.
-It checks the monatomic zero-offset export in a disposable copy, compares
-G/H/S shapes after removing affine reference terms, and keeps the
-formation rows unmapped. The energy fit in
-`fe-gas/gibbs-002/report.html` holds the monatomic `cp-002` coefficients
-and installed LIQUID model fixed. It uses GAS−LIQUID Gibbs equality and
-349.585 kJ/mol Fe vaporization enthalpy at 3133.345 K from
-[JANAF Fe-003](https://janaf.nist.gov/tables/Fe-003.html). The fixed
-assessment pressure is 101325 Pa; the JANAF 1 bar targets were used
-without conversion. After the GAS-only affine correction, LIQUID is
-lowest in Gibbs energy just below the target, and GAS is lowest just above.
-BCC, FCC, LIQUID and their earlier crossings are unchanged. This is a
-fixed-pressure fit, not a pressure-dependent boiling model.
-
-The former XML carried the order-zero GAS Fe `G` and native `GD`, without
-the obsolete GAS Fe `THETA`. The archive's companion registry added
-only `FE-GAS`, with the two-state term supplied solely by native `GD`.
-Fresh ESPEI verification reproduced 3133.345 K and 349.585 kJ/mol Fe,
-and BCC, FCC, and LIQUID G/H/S/Cp were unchanged on 1,199 temperatures.
-The seed XML, phase hints, and SER metadata were not changed.
-Open `fe-gas/implementation-report-001/report.html` for the original
-standalone fit and export review; the before/after bytes and live verification
-are in `fe-gas/installation-001/`. The old combined `FE-fit-gas.py` was not used.
+The former `cp-002` / `gibbs-002` pair used a monatomic \(5R/2\) baseline,
+a fitted polynomial, and a native two-state term. Its in-sample Cp RMSE
+was 0.117 J/(mol Fe·K) on the same 31 Hultgren rows (298.15–3200 K);
+it overshot the comparison-only JANAF Cp at 6000 K by 5.86 J/(mol Fe·K).
+The Nave bundle retains the baseline XML and registry for comparison.
+The full empirical reports and installation receipt remain in Git at
+`ceb8ff4:librecalphad_databases/LC-steels_validation/FE/fe-gas-installed-fit.tar.xz`.
 
 ### Partition-sum model and replay
 
@@ -529,7 +566,7 @@ endmember, condensed phases, SER, and installed database and registry
 are preserved by the detached driver. This driver writes only to its new
 output directory.
 
-From the database repository root, extract the archive into a fresh directory.
+From the database repository root, use the extracted evidence directory.
 Run [FE-fit-gas.py](FE-fit-gas.py) with the archived source records and
 pre-installation database and registry to reproduce the comparison against
 the empirical Fe GAS model. The archived Gibbs replay checks that pycalphad
@@ -538,8 +575,8 @@ matches the recorded build, `0.12.0+twostate.981af50`:
 ```sh
 fe=librecalphad_databases/LC-steels_validation/FE
 replay_dir=$(mktemp -d)
-tar -xJf "$fe/fe-gas-nave-installed-fit.tar.xz" -C "$replay_dir"
-inputs="$replay_dir/fe-gas/cp-004/inputs"
+gas="$evidence/installed/gas/fe-gas"
+inputs="$gas/cp-004/inputs"
 python "$fe/FE-fit-gas.py" \
   --datasets "$inputs" \
   --database "$inputs/installed.xml" \
@@ -548,8 +585,8 @@ python "$fe/FE-fit-gas.py" \
   --level-inventory nave \
   --output-dir "$replay_dir/nave-replay"
 
-python "$replay_dir/fe-gas/gibbs-002/run.py" \
-  --cp-bundle "$replay_dir/fe-gas/cp-004" \
+python "$gas/gibbs-002/run.py" \
+  --cp-bundle "$gas/cp-004" \
   --output-dir "$replay_dir/gibbs-replay"
 ```
 
