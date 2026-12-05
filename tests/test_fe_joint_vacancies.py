@@ -182,3 +182,45 @@ def test_ferrier_acquisition_keeps_methods_references_and_comparisons(trial):
             for row in rows] == [True, True, False, False, False]
     liquid_response = sum(sign * trial["host_response"](*node) for node, sign in melt.terms())
     np.testing.assert_array_equal(liquid_response, np.zeros(4))
+
+
+def test_desai_selections_replace_only_a4_anchor_and_score_at_most_one_heat(trial):
+    bcc, fcc, _ = trial["PHASES"]
+    adopted, recommended, quoted, braun = (
+        trial[name] for name in ("DESAI_T", "DESAI_HEAT", "SALE_HEAT", "BRAUN_PRIMARY")
+    )
+
+    class Records:
+        def read(self, filename, *, disabled=False):
+            assert disabled
+            temperature = 1664 if filename == braun else 1667
+            is_temperature = filename == adopted
+            return {
+                "output": "EVALUATED_TRANSFORMATION_T" if is_temperature else "DH-FCC_A1-BCC_A2",
+                "phases": [fcc, bcc] if is_temperature else [bcc, fcc],
+                "conditions": {"T": [temperature], "P": 101325, "X_FE": [1.0]},
+                "values": [[[{adopted: 1667, recommended: 850, quoted: 765, braun: 850}[filename]]]],
+                "bibtex": "braun_1965_spezifi-warme-von" if filename == braun else "Desai1986",
+                "source": {"basis": "Adopted temperature on IPTS-68" if is_temperature else "J/mol Fe"},
+            }
+
+    row = trial["Observation"]
+    rows = [
+        row("benz-a3", 3, "Benz", "alpha–gamma", "GM", fcc, bcc, 1184.15, 0, 1, 3, "coexistence anchor"),
+        row("benz-a4", 2, "Benz", "gamma–delta", "GM", bcc, fcc, 1665.15, 0, 1, 3, "coexistence anchor"),
+        row("braun-legacy", 1, "Braun", "gamma–delta", "HM", bcc, fcc, 1667, 850, 1, 80,
+            "archival transition comparison"),
+        *trial["desai_observations"](Records()),
+    ]
+    for selection, expected in (
+        ("parent", ["benz-a3", "benz-a4"]),
+        ("temperature-only", ["benz-a3", adopted]),
+        ("evaluated", ["benz-a3", adopted, recommended]),
+        ("quoted-heat", ["benz-a3", adopted, quoted]),
+    ):
+        mask = [trial["joint_training"](r, "pulse", True, True, selection) for r in rows]
+        assert [r.file for r, fit in zip(rows, mask, strict=True) if fit] == expected
+        np.testing.assert_array_equal(trial["scales_for"](rows, mask), [3, 3, 80, 3, 80, 80, 80])
+    assert dict(rows[-4].terms()) == {(bcc, 1667, "GM"): 1, (fcc, 1667, "GM"): -1}
+    assert dict(rows[-2].terms()) == {(bcc, 1667, "HM"): 1, (fcc, 1667, "HM"): -1}
+    assert rows[-1].temperature_K == 1664

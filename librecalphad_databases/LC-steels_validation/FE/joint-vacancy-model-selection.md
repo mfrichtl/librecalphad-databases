@@ -179,3 +179,37 @@ holdout errors, the stable fields at the drops, the withheld Schaefers
 enthalpies, and the Vollmer fusion reduction. The 1959 solid-run crosswalk
 remains unresolved. Separate pressure conventions, digitization and possible
 sample contamination limit attribution of source disagreement to the model.
+
+## Desai γ→δ refit
+
+Add `--desai` to the three Ferrier flags for a detached, imposed-melt
+comparison. For each of the same six Cp/drop splits, repeat the Ferrier
+parent objective, then replace only its Benz–Elliott 1665.15 K A4 anchor
+with Desai's IPTS-68 value of 1667 K. Run this temperature-only control
+before adding one \(H_\delta-H_\gamma\) row at 1667 K. Use Desai's
+850 ± 80 J/mol Fe recommendation for the evaluated case and separately
+substitute the 765 ± 22 J/mol Fe Sale–Normanton value quoted by Desai.
+These are explicit selections of disabled archival JSON records; both
+use the inherited 80 J/mol Fe scale, not inverse reported variance.
+The heat and the equality are different observables but partly share
+source evidence. Retain the Braun heat at its primary 1664 K and the
+legacy version as linked, unscored comparisons. The recommendation also
+uses Braun; the train/test split is on Cp and is not a blind Braun
+holdout for A4. Do not score the Desai enthalpy jump or entropy separately.
+Sale–Normanton's original conditions and reduction are unavailable,
+and no original run temperature is inferred from the evaluation.
+
+Use the same host shapes, reference conventions, bounds, defect controls
+and fixed liquid Cp as in the Ferrier refit. Compare vacancy-free, fixed
+host with imposed central vacancies, released host with central vacancies,
+and BCC shape fixed with and without central vacancies. In the fixed-host case keep
+the vacancy-free four solid coefficients and liquid enthalpy offset;
+rederive liquid entropy to preserve the 1809.15 K melt. Profile the
+independent 0/1.5/3 entropy grid in the two combined-drop evaluated
+fits; no new formation term or physical estimate is introduced. The
+1973 pulse arrests, apparent radiance, derived emittance and R-4 heat
+remain contextual evidence. Score the parent coefficients on each changed
+objective before interpreting gains. Run TRF before ESPEI in each evaluated
+fold and in the two combined-drop quoted-heat folds. Compare complete
+source holdouts, stable δ coverage and the fusion discrepancy before
+considering any downstream use.

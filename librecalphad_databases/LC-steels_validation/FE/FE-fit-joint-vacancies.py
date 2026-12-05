@@ -69,6 +69,13 @@ FERRIER_PRESSURE = 2666.45
 VOLLMER_SOURCE = "Vollmer–Kohlhaas–Braun"
 SCHAEFERS_SOURCE = "Schaefers et al. (1995)"
 SCHAEFERS_DROP = "independent levitation drop comparison"
+DESAI_T = "FE-EVALUATED_TRANSFORMATION_T-FCC_A1-BCC_A2-Desai1986-section-2-1.json"
+DESAI_HEAT = "FE-DH-FCC_A1-BCC_A2-Desai1986-table-2.json"
+SALE_HEAT = "FE-DH-FCC_A1-BCC_A2-SaleNormanton1972-as-quoted-by-Desai1986.json"
+BRAUN_PRIMARY = "FE-DH-FCC_A1-BCC_A2-Braun1965-section-1-1.json"
+DESAI_SELECTIONS = {"parent": None, "temperature-only": None,
+                    "evaluated": DESAI_HEAT, "quoted-heat": SALE_HEAT}
+MELT_REVIEW_ARMS = ("melt-vacancy-free", "melt-central", "melt-bcc-fixed", "melt-bcc-fixed-vacancy-free")
 
 
 def digest(path):
@@ -253,6 +260,43 @@ def is_training(row, hot_source, *, train_morris=False, train_ferrier=False):
             row.role == MORRIS_DROP and train_morris or
             row.role == FERRIER_DROP and train_ferrier or
             row.role == "source split" and row.source in ("Rogez–Le Coze", hot_source))
+
+
+def desai_observations(files):
+    adopted = files.read(DESAI_T, disabled=True)
+    t, = adopted["conditions"]["T"]
+    pressure = adopted["conditions"]["P"]
+    if (adopted["output"] != "EVALUATED_TRANSFORMATION_T" or adopted["phases"] != [FCC, BCC]
+            or adopted["bibtex"] != "Desai1986" or adopted["values"] != [[[t]]]
+            or adopted["conditions"]["X_FE"] != [1.0] or "IPTS-68" not in adopted["source"]["basis"]):
+        raise ValueError("Unexpected Desai temperature convention")
+    rows = [Observation(DESAI_T, 1, "Desai (1986), adopted temperature", "gamma–delta", "GM",
+                        BCC, FCC, t, 0., 1., 3., "alternative coexistence anchor", pressure_Pa=pressure)]
+    for filename, source, citation, role in (
+        (DESAI_HEAT, "Desai (1986), evaluated heat", "Desai1986", "evaluated transition heat"),
+        (SALE_HEAT, "Sale–Normanton as quoted by Desai", "Desai1986", "quoted transition heat"),
+        (BRAUN_PRIMARY, "Braun–Kohlhaas (primary heat)", "braun_1965_spezifi-warme-von",
+         "shared-source transition comparison"),
+    ):
+        data = files.read(filename, disabled=True)
+        temperature, = data["conditions"]["T"]
+        if (data["phases"] != [BCC, FCC] or data["output"] != "DH-FCC_A1-BCC_A2"
+                or data["bibtex"] != citation or data["conditions"]["P"] != pressure
+                or "J/mol Fe" not in data["source"]["basis"] or (citation == "Desai1986" and temperature != t)):
+            raise ValueError(f"Unexpected transition heat convention: {filename}")
+        rows.append(Observation(filename, 1, source, "gamma–delta", "HM", BCC, FCC,
+                                temperature, float(np.asarray(data["values"]).item()),
+                                float(data.get("weight", 1)), 80., role, pressure_Pa=pressure))
+    return rows
+
+
+def joint_training(row, hot_source, train_morris, train_ferrier, selection):
+    if selection != "parent" and row.branch == "gamma–delta":
+        if row.role == "coexistence anchor":
+            return False
+        if row.file in (DESAI_T, DESAI_SELECTIONS[selection]):
+            return True
+    return is_training(row, hot_source, train_morris=train_morris, train_ferrier=train_ferrier)
 
 
 def occupied_expression(database, phase):
@@ -818,13 +862,16 @@ def run(args):
     for path in (args.seed, Path(__file__), Path(__file__).with_name("joint_vacancy_report.py"),
                  Path(__file__).with_name("joint-vacancy-model-selection.md")):
         copyfile(path, inputs / ("seed.xml" if path == args.seed else path.name))
-    rows, target = observations(files, include_morris=args.include_morris)
+    rows, parent_target = observations(files, include_morris=args.include_morris)
     if args.constrain_melt:
         rows.extend(vollmer_comparisons(files))
         rows.extend(series(files, "FE-HM-LIQUID-Schaefers1994.json", SCHAEFERS_SOURCE,
                            "liquid", "HM", LIQUID, scale=500, role=SCHAEFERS_DROP))
     if args.include_ferrier:
         rows.extend(ferrier_observations(files))
+    if args.desai:
+        transition_rows = desai_observations(files)
+        rows.extend(transition_rows)
     seed = Database(str(args.seed))
     expressions = {phase: occupied_expression(seed, phase) for phase in PHASES}
     cutoffs = {}
@@ -835,6 +882,16 @@ def run(args):
     pm, fm, gamma, alternative, benchmarks, parent = load_defect_controls(
         files, args.control, args.seed, expressions, cutoffs[BCC],
     )
+    if args.desai:
+        for filename in (
+            "FE-TRANSFORMATION_ARREST_T-FCC_A1-BCC_A2-CezairliyanMcClure1973-table-3.json",
+            "FE-TRANSFORMATION_RADIANCE_T-FCC_A1-BCC_A2-CezairliyanMcClure1973-table-4.json",
+            "FE-MELTING_RADIANCE_T-BCC_A2-LIQUID-CezairliyanMcClure1973-table-4.json",
+            "FE-TRANSFORMATION_NORMAL_SPECTRAL_EMITTANCE-FCC_A1-BCC_A2-CezairliyanMcClure1973-table-5.json",
+            "FE-MELTING_NORMAL_SPECTRAL_EMITTANCE-BCC_A2-LIQUID-CezairliyanMcClure1973-table-5.json",
+            "FE-PULSE_TRANSFORMATION_ENERGY-FCC_A1-BCC_A2-CezairliyanMcClure1973-R-4.json",
+        ):
+            benchmarks[filename] = files.read(filename, disabled=True)
     control_path = inputs / "control"
     control_path.mkdir()
     for filename in ("manifest.json", *parent["sha256"]):
@@ -857,15 +914,25 @@ def run(args):
                       for fold, hot_source in FOLDS.items()})
     if args.include_ferrier:
         folds.update({f"{fold}-ferrier-holdout": (hot_source, True, False) for fold, hot_source in FOLDS.items()})
-    for fold, (hot_source, train_morris, train_ferrier) in folds.items():
+    scenarios = {
+        fold if selection == "parent" else f"{fold}-{selection}": (fold, selection)
+        for fold in folds for selection in (DESAI_SELECTIONS if args.desai else ("parent",))
+    }
+    starts, parent_centers = {}, {}
+    for fold, (base_fold, selection) in scenarios.items():
+        hot_source, train_morris, train_ferrier = folds[base_fold]
+        target = (parent_target if selection == "parent"
+                  else [parent_target[0], transition_rows[0].temperature_K, parent_target[-1]])
         destination = output / fold
         destination.mkdir()
-        training = np.array([is_training(row, hot_source, train_morris=train_morris, train_ferrier=train_ferrier)
+        training = np.array([joint_training(row, hot_source, train_morris, train_ferrier, selection)
                              for row in rows])
         fit_liquid_h = any(fit and row.final == LIQUID and row.role in (MORRIS_DROP, FERRIER_DROP)
                            for row, fit in zip(rows, training, strict=True))
         scale = scales_for(rows, training)
-        start = prefit_cp(rows, expressions, hot_source, destination)
+        if selection == "parent":
+            starts[base_fold] = prefit_cp(rows, expressions, hot_source, destination)
+        start = starts[base_fold]
 
         def solve(correction, *, fix_bcc=False):
             return fit_parameters(base, matrix, correction, observed, scale, training, start,
@@ -912,12 +979,13 @@ def run(args):
                     np.testing.assert_allclose(errors, 0, atol=1e-4, rtol=0.)
                     checks["Schaefers_max_absolute_H_error_J_mol"] = max(map(abs, errors))
 
-        reference, diagnostics = solve(zero)
-        record("installed-seed", np.zeros(4), {}, zero)
-        record("vacancy-free", reference, {}, zero, diagnostics, export=True)
-        restricted, diagnostics = solve(zero, fix_bcc=True)
-        record("bcc-fixed-vacancy-free", restricted, {}, zero, diagnostics, export=True)
-        for s_bcc, s_fcc in product(ENTROPIES, repeat=2):
+        if not args.desai:
+            reference, diagnostics = solve(zero)
+            record("installed-seed", np.zeros(4), {}, zero)
+            record("vacancy-free", reference, {}, zero, diagnostics, export=True)
+            restricted, diagnostics = solve(zero, fix_bcc=True)
+            record("bcc-fixed-vacancy-free", restricted, {}, zero, diagnostics, export=True)
+        for s_bcc, s_fcc in (() if args.desai else product(ENTROPIES, repeat=2)):
             label = f"b{s_bcc:g}-f{s_fcc:g}"
             defects = {BCC: Vacancy(pm, s_bcc, fm - pm, cutoffs[BCC]), FCC: Vacancy(gamma, s_fcc)}
             correction = correction_vector(vacancy_thermo(defects), rows)
@@ -948,11 +1016,21 @@ def run(args):
             central_defects = {BCC: Vacancy(pm, 1.5, fm - pm, cutoffs[BCC]), FCC: Vacancy(gamma, 1.5)}
             t_melt = target[-1]
             occupied_gap = occupied[P][BCC, t_melt, "GM"] - occupied[P][LIQUID, t_melt, "GM"]
-            for name, defects, fix_bcc in (
+            arms = [
                 ("melt-vacancy-free", {}, False),
                 ("melt-central", central_defects, False),
                 ("melt-bcc-fixed", central_defects, True),
-            ):
+            ]
+            if args.desai:
+                arms.append(("melt-bcc-fixed-vacancy-free", {}, True))
+            if selection == "evaluated" and base_fold in FOLDS:
+                for s_bcc, s_fcc in product(ENTROPIES, repeat=2):
+                    if (s_bcc, s_fcc) != (1.5, 1.5):
+                        arms.append((f"melt-b{s_bcc:g}-f{s_fcc:g}", {
+                            BCC: Vacancy(pm, s_bcc, fm - pm, cutoffs[BCC]),
+                            FCC: Vacancy(gamma, s_fcc),
+                        }, False))
+            for name, defects, fix_bcc in arms:
                 thermo = vacancy_thermo(defects)
                 vacancy_g = thermo[BCC](t_melt)[1][0] if BCC in thermo else 0.
                 melt = MeltConstraint(t_melt, occupied_gap + vacancy_g)
@@ -965,9 +1043,25 @@ def run(args):
                     base, response, correction, observed, scale, training, np.append(start, 0.),
                     names=MELT_NAMES, limits=MELT_LIMITS, fixed=fixed,
                 )
-                record(name, fitted, defects, correction, diagnostics, export=True,
+                export = not args.desai or (name in MELT_REVIEW_ARMS
+                                            and (selection == "evaluated" or base_fold in FOLDS))
+                record(name, fitted, defects, correction, diagnostics, export=export,
                        melt=melt, response=response)
-                if fit_liquid_h and name == "melt-central":
+                if args.desai and name == "melt-vacancy-free":
+                    fixed_host = fitted
+                if args.desai and name == "melt-central":
+                    # Preserve the vacancy-free solid coefficients and liquid H; rederive liquid S.
+                    record("melt-fixed-host", fixed_host, defects, correction,
+                           export=selection == "evaluated" and base_fold in FOLDS,
+                           melt=melt, response=response)
+                    if selection == "parent":
+                        parent_centers[base_fold] = fitted
+                    else:
+                        record("melt-parent-rescored", parent_centers[base_fold], defects, correction,
+                               melt=melt, response=response)
+                sample_selection = (not args.desai or selection == "evaluated"
+                                    or selection == "quoted-heat" and base_fold in FOLDS)
+                if fit_liquid_h and name == "melt-central" and sample_selection:
                     sampled, sampling = sample(seed, fitted, response[training] / scale[training, None],
                                                ((base + correction - observed) / scale)[training],
                                                destination / name, names=MELT_NAMES, limits=MELT_LIMITS)
@@ -988,10 +1082,15 @@ def run(args):
                               "numpy", "scipy", "symengine", "matplotlib")}}
     if args.constrain_melt:
         results["melt_constraint"] = {
-            "temperature_K": target[-1],
+            "temperature_K": parent_target[-1],
             "source": next(row.file for row in rows if row.role == "melting check"),
             "scales": dict(zip(MELT_NAMES, MELT_SCALES, strict=True)),
             "scaled_bounds_abs": dict(zip(MELT_NAMES, MELT_LIMITS, strict=True)),
+        }
+    if args.desai:
+        results["transition_selections"] = {
+            fold: {"base_fold": base_fold, "selection": selection}
+            for fold, (base_fold, selection) in scenarios.items()
         }
     write_json(output / "results.json", results)
     write_report(output, expressions, results, all_scores, all_curves, reloaded_curves, benchmarks)
@@ -1011,11 +1110,15 @@ def main():
                         help="Add matched liquid-offset fits with imposed δ–liquid Gibbs equality")
     parser.add_argument("--include-ferrier", action="store_true",
                         help="Add Ferrier–Olette δ/liquid drops and paired whole-acquisition holdouts")
+    parser.add_argument("--desai", action="store_true",
+                        help="Run matched imposed-melt refits with alternative γ→δ selections")
     args = parser.parse_args()
     if args.constrain_melt and not args.include_morris:
         parser.error("--constrain-melt requires --include-morris")
     if args.include_ferrier and not args.constrain_melt:
         parser.error("--include-ferrier requires --include-morris --constrain-melt")
+    if args.desai and not args.include_ferrier:
+        parser.error("--desai requires --include-ferrier and its dependencies")
     run(args)
 
 

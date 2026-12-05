@@ -165,10 +165,10 @@ def segmented_grid(lo, hi, cuts):
     return [np.linspace(a, np.nextafter(b, a), 241) for a, b in zip(bounds[:-1], bounds[1:], strict=True)]
 
 
-def draw_thermo(output, fold, scores, curves, plot_cases):
+def draw_thermo(output, fold, scores, curves, plot_cases, *, reference="vacancy-free"):
     figure, axes = plt.subplots(2, 3, figsize=(12.8, 6.1), sharex="col", layout="constrained")
     markers_shown, lines_shown = {}, {}
-    proberows = scores_for(scores, fold, "vacancy-free", property="CPM")
+    proberows = scores_for(scores, fold, reference, property="CPM")
     for col, (branch, phase, lo, hi) in enumerate(CP_PANELS):
         rows = [r for r in proberows if r["branch"] == branch]
         for name, (title, color, style) in plot_cases.items():
@@ -176,7 +176,7 @@ def draw_thermo(output, fold, scores, curves, plot_cases):
                 line, = axes[0, col].plot(ts, [curves[fold, name](phase, t)[0][3] for t in ts],
                                           color=color, linestyle=style, label=title)
                 lines_shown[title] = line
-            if name in ("vacancy-free", "joint-b1.5-f1.5", "melt-central"):
+            if name in (reference, "joint-b1.5-f1.5", "melt-central"):
                 selected = scores_for(scores, fold, name, branch=branch, property="CPM")
                 for source in sorted({r["source"] for r in selected}):
                     group = [r for r in selected if r["source"] == source]
@@ -412,20 +412,23 @@ def morris_summary(folds, cases, scores):
                   "Melt T (K)", "ΔH fusion at 1808 K", "ΔH fusion at crossing"), rows)
 
 
-def draw_stability(output, fold, cases, curves, reloaded_curves, exports, plot_cases):
+def draw_stability(output, fold, cases, curves, reloaded_curves, exports, plot_cases, *, fixed_points=None):
     figure = plt.figure(figsize=(11.8, 7.2), layout="constrained")
     grid = figure.add_gridspec(3, 2, height_ratios=[.85, 1.45, 1.5])
     strip, overview, low, high = (figure.add_subplot(grid[0, :]), figure.add_subplot(grid[1, :]),
                                   figure.add_subplot(grid[2, 0]), figure.add_subplot(grid[2, 1]))
-    references = [row["selected_reference_K"] for row in cases[fold, "vacancy-free"]["transitions"]]
+    historical_markers = fixed_points is None
+    if historical_markers:
+        references = [row["selected_reference_K"] for row in cases[fold, "vacancy-free"]["transitions"]]
+        fixed_points = [(references, "D", "Benz–Elliott selected temperatures")]
     for ix, name in enumerate(plot_cases):
         exported = exports.get(f"{fold}/{name}.xml")
         transitions = exported["reloaded_crossings"] if exported else cases[fold, name]["transitions"]
         bounds = [300, *[row["T_K"] for row in transitions], 1900]
         for a, b, shade in zip(bounds[:-1], bounds[1:], ("#aecce4", "#eacfa1", "#aecce4", "#d3e7c2"), strict=True):
             strip.barh(ix, b - a, left=a, height=.8, color=shade, edgecolor="#657380")
-    for temperature in references:
-        strip.scatter(temperature, len(plot_cases) - .3, marker="D", c="black", s=13)
+    for temperatures, marker, _ in fixed_points:
+        strip.scatter(temperatures, [len(plot_cases) - .3] * len(temperatures), marker=marker, c="black", s=13)
     strip.set(yticks=range(len(plot_cases)), yticklabels=[value[0] for value in plot_cases.values()],
               xlim=(300, 1900), title="Pure Fe stable phase sequence at 1 bar: α (blue), γ (tan), δ (blue), liquid (green)")
     limits = [(300, 1900, -3500, 3800), (1155, 1220, -36, 36), (1635, 1835, -180, 160)]
@@ -436,10 +439,18 @@ def draw_stability(output, fold, cases, curves, reloaded_curves, exports, plot_c
                 for phase, alpha, symbol in ((FCC, 1., "γ−BCC"), (LIQ, .42, "liq−BCC")):
                     axis.plot(ts, [evaluate(phase, t)[0][0] - evaluate(BCC, t)[0][0] for t in ts],
                               color=color, linestyle=style, alpha=alpha, label=f"{title}: {symbol}")
-        axis.scatter(references, np.zeros(3), marker="D", c="black", s=16, zorder=3)
+        for temperatures, marker, label in fixed_points:
+            axis.scatter(temperatures, np.zeros(len(temperatures)), marker=marker, c="black",
+                         s=16, zorder=3, label=label)
         axis.axhline(0, color="#999999", linewidth=.75)
         axis.set(xlim=(lo, hi), ylim=(bottom, top), xlabel="Temperature (K)")
-    overview.set(ylabel="ΔG [J/mol Fe]", title="Benz–Elliott selected temperatures (◆); γ−BCC solid-color tint, liquid−BCC pale tint")
+    title = "γ−BCC solid-color tint, liquid−BCC pale tint"
+    if historical_markers:
+        title = f"Benz–Elliott selected temperatures (◆); {title}"
+    else:
+        handles, labels = overview.get_legend_handles_labels()
+        overview.legend(handles[-len(fixed_points):], labels[-len(fixed_points):], fontsize=8, loc="upper left")
+    overview.set(ylabel="ΔG [J/mol Fe]", title=title)
     strip.set_ylim(-.65, len(plot_cases))
     for index, (lo, hi, bottom, top) in enumerate(limits[1:], 1):
         overview.add_patch(Rectangle((lo, bottom), hi-lo, top-bottom, fill=False, zorder=10,
@@ -476,6 +487,9 @@ def draw_occupancy(output, fold, curves, benchmarks):
 
 
 def write_report(output, expressions, results, scores, curves, reloaded_curves, benchmarks):
+    if "transition_selections" in results:
+        write_desai_report(output, expressions, results, scores, curves, reloaded_curves, benchmarks)
+        return
     cases = {(case["fold"], case["name"]): case for case in results["cases"]}
     folds = list(dict.fromkeys(fold for fold, _ in cases))
     main = folds[0]
@@ -809,4 +823,231 @@ the original dataset tree rooted at <code>datasets/1-unary/Fe</code>.</p>
 <p>The manifest hashes the exported XML, inputs, plots, traces and report. Full weighted residuals
 and coefficients are in <code>residuals.csv</code> and <code>results.json</code>.
 XML parity is for this unary trial and does not establish suitability in Fe–C.</p></body></html>"""
+    (output / "report.html").write_text(html)
+
+
+def draw_desai_drops(output, scores_by_case, reloaded_curves, fold):
+    figure, axes = plt.subplots(2, 5, figsize=(15, 6), sharex="col", layout="constrained")
+    groups = ((MORRIS_SOURCE, "delta"), (FERRIER_SOURCE, "delta"), (MORRIS_SOURCE, "liquid"),
+              (FERRIER_SOURCE, "liquid"), (SCHAEFERS_SOURCE, "liquid"))
+    for (axis, residual_axis), (source, branch) in zip(axes.T, groups, strict=True):
+        phase = BCC if branch == "delta" else LIQ
+        for suffix, label, color, style in (
+            ("", "Ferrier parent", "#747474", "--"),
+            ("-evaluated", "Desai evaluated heat", "#00776a", "-"),
+            ("-quoted-heat", "Quoted heat sensitivity", "#ae4552", ":"),
+        ):
+            key = fold + suffix, "melt-central"
+            rows = [r for r in scores_by_case[key] if r["source"] == source
+                    and r["branch"] == branch and r["initial"] is None
+                    and r["role"] != "author-excluded liquid drop"]
+            ts = [r["temperature_K"] for r in rows]
+            thermo = reloaded_curves[key]
+            ref = thermo(BCC, rows[0]["reference_temperature_K"])[0][1]
+            for index, grid in enumerate(segmented_grid(min(ts), max(ts), (1811.,))):
+                axis.plot(grid, [(thermo(phase, t)[0][1] - ref) / 1000 for t in grid],
+                          color=color, linestyle=style, label=label if not index else None)
+            residual_axis.scatter(ts, [r["residual"] / 1000 for r in rows], c=color, s=18)
+        axis.scatter(ts, [r["observed"] / 1000 for r in rows], c="black", s=18, zorder=4, label="Source drops")
+        axis.set_title(f"{source.split()[0]} · {branch}")
+        residual_axis.axhline(0, color="#666666", linewidth=.8)
+        residual_axis.set_xlabel("Temperature (K)")
+    axes[0, 0].set_ylabel("H(T) − Hα(Tref) [kJ/mol Fe]")
+    axes[1, 0].set_ylabel("Predicted − observed [kJ/mol Fe]")
+    figure.legend(handles=axes[0, 0].get_legend_handles_labels()[0], loc="outside upper center", ncols=4)
+    path = output / f"{fold}-drop-comparisons.png"
+    figure.savefig(path, dpi=145)
+    plt.close(figure)
+    return path
+
+
+def write_desai_report(output, expressions, results, scores, curves, reloaded_curves, benchmarks):
+    cases = {(case["fold"], case["name"]): case for case in results["cases"]}
+    scores_by_case = {}
+    for row in scores:
+        scores_by_case.setdefault((row["fold"], row["case"]), []).append(row)
+    variants = results["transition_selections"]
+    melt = results["melt_constraint"]["temperature_K"]
+    main = "braun-holdout"
+    plots = []
+    for base_fold in (main, "cezairliyan-holdout"):
+        fold = base_fold + "-evaluated"
+        points = [r for r in scores_by_case[fold, "melt-central"] if r["property"] == "GM"]
+        benz = [r["temperature_K"] for r in points if r["source"].startswith("Benz")]
+        desai, = [r["temperature_K"] for r in points if r["role"] == "alternative coexistence anchor"]
+        styles = {name: MELT_CASES[name] for name in ("melt-vacancy-free", "melt-central", "melt-bcc-fixed")}
+        plots.extend((
+            draw_thermo(output, fold, scores, curves, styles, reference="melt-vacancy-free"),
+            draw_stability(output, fold, cases, curves, reloaded_curves, results["XML_checks"], styles,
+                           fixed_points=[(benz, "D", "Benz–Elliott selections"), ([desai], "^", "Desai selection")]),
+            draw_desai_drops(output, scores_by_case, reloaded_curves, base_fold),
+        ))
+
+    fit_rows, source_rows, data_rows = [], [], []
+    for (fold, name), case in cases.items():
+        rows = scores_by_case[fold, name]
+        selection = variants[fold]
+        held_cp = ("Braun–Kohlhaas (archival)" if fold.startswith("braun-") else "Cezairliyan–McClure")
+        cp = [r for r in rows if r["source"] == held_cp and r["property"] == "CPM"]
+        a3, a4, fusion = case["transitions"]
+        fusion_check, = [r for r in rows if r["role"] == "fusion comparison"]
+        fit_rows.append((selection["base_fold"], selection["selection"], name, numeric(case["Q"], 5),
+                         numeric(a3["T_K"]), numeric(a3["latent_H_J_mol"], 1),
+                         numeric(a4["T_K"]), numeric(a4["latent_H_J_mol"], 1),
+                         numeric(fusion["latent_H_J_mol"], 1), numeric(fusion_check["residual"], 1),
+                         *(numeric(rmse([r for r in cp if r["branch"] == branch])) for branch in ("delta", "gamma")),
+                         *(numeric(x) for x in case["coefficients"].values()),
+                         numeric(case["liquid_offset"]["derived_delta_S_J_mol_K"]),
+                         numeric(case["occupancy_ppm"][BCC]["1750.0"]),
+                         numeric(case["occupancy_ppm"][FCC]["1500.0"])))
+        if name != "melt-central":
+            continue
+        for source, branch, role in (
+            (MORRIS_SOURCE, "delta", "Morris Table 2 drop"), (MORRIS_SOURCE, "liquid", "Morris Table 2 drop"),
+            (FERRIER_SOURCE, "delta", FERRIER_DROP), (FERRIER_SOURCE, "liquid", FERRIER_DROP),
+            (SCHAEFERS_SOURCE, "liquid", "independent levitation drop comparison"),
+        ):
+            group = [r for r in rows if (r["source"], r["branch"], r["role"]) == (source, branch, role)]
+            phase = BCC if branch == "delta" else LIQ
+            source_rows.append((fold, source, branch, "fit" if group[0]["training"] else "held out",
+                                len(group), numeric(rmse(group), 1),
+                                numeric(np.mean([r["residual"] for r in group]), 1),
+                                sum(r["stable_phase_at_T"] == phase for r in group)))
+        for r in rows:
+            data_rows.append((fold, r["file"], r["index"], r["branch"], r["property"],
+                              r["temperature_K"], r["method"] or "—", r["pressure_Pa"] or "—",
+                              r["observed"], numeric(r["prediction"]), numeric(r["residual"]),
+                              numeric(r["sigma_effective"]) if r["training"] else "—",
+                              "fit" if r["training"] else r["role"]))
+
+    def central(fold, suffix=""):
+        return cases[fold + suffix, "melt-central"]
+
+    baseline, evaluated, sensitivity = (central(main, suffix) for suffix in ("", "-evaluated", "-quoted-heat"))
+    rescored = cases[main + "-evaluated", "melt-parent-rescored"]["Q"]
+    evaluated_folds = [fold for fold, variant in variants.items() if variant["selection"] == "evaluated"]
+    vacancy_wins = sum(cases[fold, "melt-central"]["Q"] < cases[fold, "melt-vacancy-free"]["Q"]
+                       for fold in evaluated_folds)
+    main_rows = scores_by_case[main + "-evaluated", "melt-central"]
+    a4_heat, = [r for r in main_rows if r["role"] == "evaluated transition heat"]
+    evaluated_fusion, = [r for r in main_rows if r["role"] == "fusion comparison"]
+    delta_drops = [r for r in main_rows if r["role"] in ("Morris Table 2 drop", FERRIER_DROP)
+                   and r["branch"] == "delta"]
+    fit_delta_count = sum(r["stable_phase_at_T"] == BCC for r in delta_drops)
+    schaefers = [r for r in main_rows if r["source"] == SCHAEFERS_SOURCE]
+    comparison_fit = table(
+        ("Cp/drop fold", "Selection", "Arm", "Q", "T α→γ", "ΔH α→γ", "T γ→δ", "ΔH γ→δ", "ΔH fusion",
+         "Vollmer heat residual at reported T", "Held δ Cp RMSE", "Held γ Cp RMSE",
+         "kBCC", "kFCC", "bG", "bS", "ΔHliq", "Derived ΔSliq", "BCC ppm at 1750 K", "FCC ppm at 1500 K"),
+        fit_rows,
+    )
+    source_summary = table(("Fold / selection", "Source", "Branch", "Use", "N", "RMSE",
+                            "Mean residual", "N on stable branch"), source_rows)
+    source_table = table(("Fold / selection", "Dataset JSON", "Row", "Branch", "Property", "T (K)",
+                          "Method", "Source P (Pa)", "Observed", "Prediction", "Residual", "Effective σ", "Role"),
+                         data_rows)
+    archive = table(("Context-only archive", "As encoded", "Limitation"),
+                    [(filename, ", ".join(f"{x:g}" for x in np.asarray(data["values"]).ravel()),
+                      data.get("comments", "")) for filename, data in benchmarks.items()])
+    images = "".join(f'<figure><img alt="{escape(plot.stem)}" src="data:image/png;base64,'
+                     f'{b64encode(plot.read_bytes()).decode()}"><figcaption>{escape(plot.stem)}</figcaption></figure>'
+                     for plot in plots)
+    terms = "\n\n".join(f"{phase}: {expression}" for phase, expression in expressions.items())
+    equations = EQUATIONS + MORRIS_EQUATIONS + FERRIER_EQUATIONS + MELT_EQUATIONS.format(temperature=melt)
+    evidence = {key: results[key] for key in (
+        "XML_checks", "control_parity", "software", "seed_sha256", "source_files", "melt_constraint")}
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Fe γ→δ refit with Desai</title>
+<style>{HTML_STYLE}</style><body><h1>Unary Fe γ→δ refit with Desai’s evaluation</h1>
+<p>In the combined-drop Braun Cp holdout, the central TRF refit moves γ→δ from
+{baseline['transitions'][1]['T_K']:.3f} to {evaluated['transitions'][1]['T_K']:.3f} K and its
+coexistence heat from {baseline['transitions'][1]['latent_H_J_mol']:.1f} to
+{evaluated['transitions'][1]['latent_H_J_mol']:.1f} J/mol Fe.
+The 765 J/mol sensitivity gives {sensitivity['transitions'][1]['latent_H_J_mol']:.1f} J/mol Fe at coexistence.
+On the evaluated objective, Q is {rescored:.5f} for the parent evaluated without optimization and
+{evaluated['Q']:.5f} after TRF. Melting at {melt:g} K is imposed. All candidates are detached and unapproved.</p>
+<p>The fitted model misses the evaluated heat by {abs(a4_heat['residual']):.1f} J/mol Fe at 1667 K
+and raises the α→γ coexistence heat from {baseline['transitions'][0]['latent_H_J_mol']:.1f} to
+{evaluated['transitions'][0]['latent_H_J_mol']:.1f} J/mol Fe. Its fusion heat remains below Vollmer's.
+All {fit_delta_count} of {len(delta_drops)} Morris/Ferrier δ drops remain inside stable δ in this fold.
+Liquid drop scores barely change. The central vacancy fit lowers in-sample Q in
+{vacancy_wins} of {len(evaluated_folds)} folds; the held-out Cp scores vary by source and branch.</p>
+<h2>Input selection and known issues</h2>
+<p>The parent reproduces the Ferrier calibration: Benz–Elliott’s 1665.15 K γ→δ anchor and no A4
+heat term. Temperature-only substitutes Desai’s 1667 K value (IPTS-68). Evaluated then scores
+850 ± 80 J/mol Fe at 1667 K. Quoted-heat substitutes 765 ± 22 J/mol Fe, also at Desai’s
+comparison temperature. These heat arms are mutually exclusive. The underlying Sale–Normanton chapter
+is unavailable: original calorimeter T, pressure, reduction and uncertainty definition are unverified.
+Pressure is nominal 101325 Pa; no scale conversion is applied. No ± value is interpreted as a
+statistical weight; the 80 J/mol Fe balancing scale is inherited in both heat arms.</p>
+<p>Desai’s recommendation includes Braun and Sale–Normanton. Desai’s Table 2 enthalpy jump
+and entropy reduction are the same heat, and his high-T Cp draws on the pulse measurements.
+The Braun A4 heat is always unscored: the primary value is 850 ± 30 J/mol Fe at 1664 K;
+the legacy 1667 K entry is the same acquisition. Braun Cp is excluded from the main objective,
+but the evaluated heat carries shared evidence. In the reverse split the archival Braun γ/δ Cp
+lacks a verified pixel/replicate map. Both Cezairliyan Cp specimens are withheld in that split.
+Corrected Rogez Cp and α→γ heats are shared by both splits, with the λ-peak row as comparison only.
+Holdouts are out of the stated objective; the historical seed can have prior source exposure.</p>
+<p>The 1973 NBS pulse chapter’s tube arrests (including repeated T-5) are heating-rate dependent.
+Its R-4 estimate is provisional; the published radiance temperature is not true transformation
+temperature. Neither the arrests, radiance, emittance nor R-4 enter the objective. The vacuum melt
+plateau also appears in the 1974 Cp paper. The 1975 journal edition and broader run overlap remain unresolved.</p>
+<h2>Equations and optimizer</h2><pre>{escape(equations)}
+
+The Desai γ→δ anchor residual is [G_BCC(1667 K) − G_FCC(1667 K)]/σG.
+If selected, the heat scores [H_BCC(1667 K) − H_FCC(1667 K) − h]/σH,
+h = 850 (evaluated) or 765 (quoted), in J/mol Fe. There is one A4 anchor.
+These replace the historical A4 selection; all arms impose the same melt.
+Allowed scaled parameters: (kBCC,kFCC,bG/100,bS,ΔHliq/1000), within ±(12,12,15,3,5).
+Fixed-host uses the vacancy-free solid coefficients and liquid H and rederives liquid S.
+Parent rescoring uses the corresponding Ferrier TRF coefficients without optimization.
+Both BCC-fixed arms set kBCC=0. Central s_BCC=s_FCC=1.5; BCC and FCC entropy
+vary independently in the evaluated combined-drop grid, with formation H fixed.
+ESPEI samples the same likelihood after TRF (32 walkers × 240 steps, discard 80).
+Saved ESPEI results are highest retained draws, without a chain convergence claim.</pre>
+<details><summary>Exact occupied seed functions</summary><pre>{escape(terms)}</pre></details>
+<h2>Matched fits and cross-objective controls</h2>
+<p>Compare Q only within a given fold and selection. Parent-rescored is the old fit scored on the
+selection shown. Temperatures are in K, heats in J/mol Fe and Cp errors in J/(mol Fe K).
+The Vollmer check is 14,400 ± 200 J/mol Fe at its reported temperature; the Braun preliminary fusion
+value does not establish a separate acquisition. See the archived records for methods and conditions.</p>
+{comparison_fit}
+<h2>Source-level drop enthalpy checks</h2>
+<p>Morris and Ferrier–Olette reciprocal holdouts exclude both δ and liquid branches together.
+Morris uses α at 298 K; Ferrier–Olette uses α at 298.15 K and apparatus pressure 2666.45 Pa.
+Ferrier’s two methods remain one acquisition. The 1959 lineage and O/N pickup attribution remain unresolved.
+The omitted Ferrier marker and both sources’ same-data heat reductions are unscored.
+Schaefers is always withheld, with six undercooled liquid drops and the printed 298 K α reference.
+These predictions are phase-constrained; stability counts are a separate check.</p>{source_summary}
+<h2>Thermochemistry and stable phase diagrams</h2>
+<p>Stability curves use reloaded unary XML at relaxed occupancy and 1 bar. The α and δ zooms use
+the same phases, pressure and source markers as the overview. Drop curves use reloaded XML on
+each source’s reference; observed values and residuals are unconnected points. The condensed model
+has no pressure dependence. XML checks also compare independent native composition starts near α→γ.</p>{images}
+<h2>Ranked improvements</h2><ol>
+<li>Recover Dench–Kubaschewski and Pattison–Willows for primary γ→δ heats. The main evaluated case's
+{a4_heat['prediction']:.1f} J/mol Fe at 1667 K moves toward the selected heat but increases the α→γ heat.
+Compare phase-constrained H
+and coexistence T against entire acquisitions before changing the 850 J/mol selection; verify whether
+Normanton et al. (1975) reuses the 1972 Fe run.</li>
+<li>Resolve the δ/liquid and fusion balance with independent absolute drop calorimetry: the main evaluated
+fit is {abs(evaluated_fusion['residual']):.0f} J/mol Fe below Vollmer and has {rmse(schaefers):.0f} J/mol Fe
+RMSE against withheld Schaefers. Check
+Morris/Ferrier and withheld Schaefers jointly with Vollmer fusion before releasing liquid Cp.
+Recover Barth’s absolute temperature origin and the 1959/1962 Ferrier run crosswalk before using either as a new holdout.</li>
+<li>Retain matched vacancy-free and vacancy arms. Formation entropy is imposed; calorimetry does not measure
+absolute vacancy population. Require independent formation or occupancy constraints before adding a vacancy
+magnetic entropy term, and check both solid transitions and the competing enthalpy branches.</li></ol>
+<details><summary>Source rows, weights and residuals for all central TRF cases</summary>{source_table}</details>
+<details><summary>Context-only vacancy and pulse datasets</summary>{archive}</details>
+<details><summary>Source paths, digests, software and XML parity</summary>
+<pre>{escape(json.dumps(evidence, ensure_ascii=False, indent=2))}</pre></details>
+<h2>Replay</h2><p>From the database repository with dependencies installed, set <code>bundle</code> to
+this run’s directory. Use a fresh output directory.</p>
+<pre>PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$bundle/inputs/FE-fit-joint-vacancies.py" \\
+  --datasets "$bundle/inputs/datasets" --seed "$bundle/inputs/seed.xml" \\
+  --control "$bundle/inputs/control" --include-morris --constrain-melt --include-ferrier --desai \\
+  --output /path/to/new-run</pre>
+<p>The manifest hashes inputs, reports, plots, XML, residuals and chains. All cases and optimizer settings
+are in <code>results.json</code>; complete observation evidence is in <code>residuals.csv</code>.
+The local unary correction is not a third-law calibration or evidence of Fe–C performance.</p></body></html>"""
     (output / "report.html").write_text(html)
