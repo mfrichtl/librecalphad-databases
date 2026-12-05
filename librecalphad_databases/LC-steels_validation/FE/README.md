@@ -28,6 +28,21 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-fixed
 The output directory must be new. Its standalone report and manifest
 include replay instructions and the verified parent snapshot.
 
+The local `gibbs-joint-006-pattison-review/report.html` checks 34 independent
+Pattison–Willows γ, δ and liquid drops at their original 273.15 K reference
+with no refit. Their same-drop regression gives 15.30 kJ/mol Fe for fusion
+against the fixed model's 13.69 kJ/mol at the source temperature.
+Separately, at 1811 K and nominal 101325 Pa, the reloaded main
+`braun-holdout-evaluated/fixed-shape-trf.xml` gives
+\(H_\ell-H_\delta=13.7064\) kJ/mol Fe, within the
+[Kawamoto et al. (2024)](https://doi.org/10.2355/isijinternational.ISIJINT-2024-053)
+indirect estimate of \(12.7\pm2.2\) kJ/mol (coverage factor 2).
+This is a phase-constrained enthalpy difference at their adopted calibration
+temperature, not a melting-point fit. The comparison record is
+`ESPEI-datasets/datasets/1-unary/Fe/evaluated/FE-LEVITATION_FUSION_DH_Kawamoto2024-table-2.json`
+at `cb5bdb8`. The source borrows liquid \(C_p\) to calculate fusion from
+its hypercooling limit. Neither comparison changes the fit inputs.
+
 ## Detached BCC Fe-site vacancy trial
 
 [`FE-review-vacancies.py`](FE-review-vacancies.py) adds explicit Fe-site

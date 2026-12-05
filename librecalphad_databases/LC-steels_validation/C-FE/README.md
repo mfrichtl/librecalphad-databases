@@ -3,7 +3,18 @@
 ## Current focus: condensed phases
 
 - The detached `joint-007-delta` trial adds 11 δ liquidus and four δ solidus endpoints from [Buckley–Hume-Rothery (1960), Table I](https://archive.org/details/sim_iron-and-steel-institute-journal_1960-12_196_4/page/405/mode/1up) to the condensed MQM fit. It preserves unknown conjugate endpoints and the inherited source weights and holdouts. The deterministic refit slightly improves both branches and raises the peritectic by 0.44 K; the highest retained ESPEI draw worsens both branches and lowers it by 3.50 K. Retain the parent MQM for comparison while pursuing independent δ evidence. The local report records the phase diagrams, residuals and replay.
-- [ ] Seek independent Fe-rich δ measurements in [Adcock (1937), *An Investigation of the Iron-Carbon Constitutional Diagram. Part 1 — Preliminary Survey of the δ Region*](https://its90.nist.gov/Ref4System/Elements/Fe), *J. Iron Steel Inst.* **135**, 281–292, and check the [Buckley–Hume-Rothery (1962) discussion](https://archive.org/details/sim_iron-and-steel-institute-journal_1962-02_200_2/page/142/mode/1up) for calibration. Review both δ–liquid and δ–austenite branches, the peritectic, and the low-temperature α-ferrite holdouts because both ferrite regions share `BCC_A2`.
+- The detached `joint-008-bcc-curvature` review replays the retained ESPEI likelihoods from `joint-007-delta`, then refits the same nine coefficients and 603 rows at each fixed BCC curvature. The endmember correction cancels the added insertion slope at infinite dilution for fixed coefficients. The report checks the three condensed scopes and the Fe-rich δ and α regions, with the same 40 whole-source holdouts and 12 same-source γ checks. See `report.html` for the comparison, equations, inputs and replay. From the database repository root, in the recorded scientific environment:
+
+  ```sh
+  fe=librecalphad_databases/LC-steels_validation/C-FE
+  PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  PYTHONPATH="$PWD" python "$fe/review_bcc_curvature.py" \
+    --parent "$fe/joint-007-delta" --output /path/to/new-run
+  ```
+
+- Zero curvature reproduces the δ-targeted TRF reference. The positive arm improves \(Q\) by 0.295 but lowers the peritectic by 0.195 K and predicts a carbon-rich `BCC_A2` field. The three eutectic separations are 17.95–18.00 K, against the withheld 3.50 K from Chicco–Thorpe heating arrests. Retain zero curvature as the reference for future comparisons.
+
+- [ ] Resolve the [Adcock (1937) archive](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Adcock1937-delta-ferrite.md)'s Fig. A temperature conversion and specimen crosswalk. The raw Table II EMFs and approximate Table III limits are archived disabled. The [1962 JISI exchange](https://archive.org/details/sim_iron-and-steel-institute-journal_1962-02_200_2/page/142/mode/1up) remains access-restricted. Review independent δ–liquid and δ–austenite boundaries, the peritectic, and the α-ferrite holdouts together because both ferrite regions share `BCC_A2`.
 
 ## Deferred: vapor
 
