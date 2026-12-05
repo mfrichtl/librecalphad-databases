@@ -6,6 +6,28 @@ bundles per phase and fit type; see the shared
 [candidate retention policy](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#candidate-artifact-retention)
 for overrides, promotion, and dependencies.
 
+## Frozen-Cp Gibbs-energy review
+
+[`FE-fit-fixed-energy.py`](FE-fit-fixed-energy.py) verifies a complete
+`vacancies-joint-005-desai` parent and freezes the matching vacancy-free BCC
+and FCC Cp slopes in each of its six evaluated folds. It preserves the
+occupied α reference at 298.15 K and the liquid Cp. The review reproduces
+each parent objective before fitting the relative FCC Gibbs and entropy
+offsets and the liquid enthalpy offset. The liquid entropy follows from
+the imposed melt equality. The same phases and temperatures are reviewed
+after unary XML export. See
+[model selection](joint-vacancy-model-selection.md#frozen-cp-gibbs-energy-review)
+for the comparisons and scope.
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/FE
+PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 PYTHONPATH=. python "$fe/FE-fit-fixed-energy.py" \
+  --parent "$fe/vacancies-joint-005-desai" --output "$fe/gibbs-joint-006-fixed-cp"
+```
+
+The output directory must be new. Its standalone report and manifest
+include replay instructions and the verified parent snapshot.
+
 ## Detached BCC Fe-site vacancy trial
 
 [`FE-review-vacancies.py`](FE-review-vacancies.py) adds explicit Fe-site

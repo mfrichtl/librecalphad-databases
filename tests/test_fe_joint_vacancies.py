@@ -16,6 +16,39 @@ def trial():
     return runpy.run_path(str(SCRIPT))
 
 
+@pytest.fixture(scope="module")
+def fixed_energy():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(SCRIPT.parent))
+        return runpy.run_path(str(SCRIPT.with_name("FE-fit-fixed-energy.py")))
+
+
+def test_freezing_desai_shapes_retains_fixed_contributions(fixed_energy):
+    base = np.array([45., 12., -1.])
+    response = np.array([[0.8, 0, 0, 0, 0], [0, 1.1, 100., -166., 0], [0.03, 0, 0, 0, 1000.]])
+    theta = np.array([-0.8, 0.65, 0.1, -0.2, 0.12])
+    frozen, active = fixed_energy["freeze_shape"](base, response, theta[:2])
+    np.testing.assert_allclose(frozen + active @ theta[2:], base + response @ theta)
+    np.testing.assert_array_equal(active[0], 0.)
+    np.testing.assert_array_equal(active[-1], [0., 0., 1000.])
+
+
+def test_fixed_energy_rejects_changed_or_incomplete_parent(fixed_energy, tmp_path):
+    verify = fixed_energy["verify_parent"]
+    parent_data = tmp_path / "results.json"
+    parent_data.write_text("{}")
+    manifest = tmp_path / "manifest.json"
+    digest = fixed_energy["joint"].digest
+    manifest.write_text(f'{{"results.json": "{digest(parent_data)}"}}')
+    assert verify(tmp_path) == {"results.json": digest(parent_data)}
+    parent_data.write_text('{"changed": true}')
+    with pytest.raises(ValueError, match="Invalid parent manifest entry: results.json"):
+        verify(tmp_path)
+    (tmp_path / ".incomplete").touch()
+    with pytest.raises(ValueError, match="parent is incomplete"):
+        verify(tmp_path)
+
+
 @pytest.mark.parametrize("empty_constant,empty_slope", [(250000., 0.), (0., 2.)])
 def test_fcc_relaxation_uses_fe_mole_basis_with_either_empty_convention(trial, empty_constant, empty_slope):
     t, enthalpy, entropy = 1600., 148000., 1.5

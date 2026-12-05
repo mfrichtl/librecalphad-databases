@@ -1,5 +1,35 @@
 # Detached BCC/FCC Fe vacancy refit: model and evidence
 
+## Frozen-Cp Gibbs-energy review
+
+Start from the six vacancy-free Desai evaluated folds. In each fold, lock
+its named `VBCCCP` and `VFCCCP` values, the underlying native terms, and
+liquid Cp. Preserve BCC as a single occupied Gibbs function for α and δ;
+its 298.15 K H/S reference stays fixed. Refit only `VFCCG`, `VFCCS`, and
+`VLIQH`, using the unchanged Desai objective with the Cp terms as constants.
+Derive liquid entropy by equality with δ at Benz–Elliott's 1809.15 K.
+These are affine terms, so they cannot redistribute enthalpy as a function
+of temperature within an occupied phase. In particular, the FCC enthalpy
+increment is \(b_G+1400\,\mathrm K\,b_S\), and has opposite signs in the two
+solid latent heats. The liquid increment shifts liquid drops and fusion
+by the same amount; the derived entropy preserves melting.
+
+First verify row-wise predictions, weights, training roles and \(Q\) against
+the matching parent. Compare the deterministic energy-only fit with an
+ESPEI run in the main fold, a solve with the two exact solid anchors, and
+fixed central vacancy thermodynamics with and without reoptimizing the
+three host terms. The vacancy comparison uses the same occupied shapes
+and can alter relaxed Cp. The corresponding no-vacancy comparison must
+preserve Cp pointwise. Check native/XML thermodynamics at the observed
+rows, the α reference and native branch boundaries. Keep reciprocal
+Morris/Ferrier and Braun/pulse splits, with Schaefers and Vollmer unscored.
+Treat the fusion-matching liquid H displacement as a diagnostic evaluated
+on the existing rows. It supplies no extra training term.
+
+The earlier flexible-shape trial is documented below.
+
+## Joint vacancy refit
+
 **Question.** Do thermal Fe-site vacancies add predictive information to a
 matched refit of the occupied α/δ BCC and γ FCC thermochemistry? The trial
 starts from the occupied LC-steels endmembers, not from a new absolute

@@ -826,18 +826,20 @@ XML parity is for this unary trial and does not establish suitability in Fe–C.
     (output / "report.html").write_text(html)
 
 
-def draw_desai_drops(output, scores_by_case, reloaded_curves, fold):
+def draw_desai_drops(output, scores_by_case, reloaded_curves, fold, *, overlays=None):
+    if overlays is None:
+        overlays = (
+            (fold, "melt-central", "Ferrier parent", "#747474", "--"),
+            (fold + "-evaluated", "melt-central", "Desai evaluated heat", "#00776a", "-"),
+            (fold + "-quoted-heat", "melt-central", "Quoted heat sensitivity", "#ae4552", ":"),
+        )
     figure, axes = plt.subplots(2, 5, figsize=(15, 6), sharex="col", layout="constrained")
     groups = ((MORRIS_SOURCE, "delta"), (FERRIER_SOURCE, "delta"), (MORRIS_SOURCE, "liquid"),
               (FERRIER_SOURCE, "liquid"), (SCHAEFERS_SOURCE, "liquid"))
     for (axis, residual_axis), (source, branch) in zip(axes.T, groups, strict=True):
         phase = BCC if branch == "delta" else LIQ
-        for suffix, label, color, style in (
-            ("", "Ferrier parent", "#747474", "--"),
-            ("-evaluated", "Desai evaluated heat", "#00776a", "-"),
-            ("-quoted-heat", "Quoted heat sensitivity", "#ae4552", ":"),
-        ):
-            key = fold + suffix, "melt-central"
+        for fit_fold, name, label, color, style in overlays:
+            key = fit_fold, name
             rows = [r for r in scores_by_case[key] if r["source"] == source
                     and r["branch"] == branch and r["initial"] is None
                     and r["role"] != "author-excluded liquid drop"]
