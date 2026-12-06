@@ -14,6 +14,96 @@
 
 - Zero curvature reproduces the δ-targeted TRF reference. The positive arm improves \(Q\) by 0.295 but lowers the peritectic by 0.195 K and predicts a carbon-rich `BCC_A2` field. The three eutectic separations are 17.95–18.00 K, against the withheld 3.50 K from Chicco–Thorpe heating arrests. Retain zero curvature as the reference for future comparisons.
 
+### Fe Gibbs baseline and Fe-site vacancies
+
+Use `joint-008-bcc-curvature/Fe-C-zero.xml` as the frozen control. The pinned
+baseline swap uses the complete occupied BCC and FCC unary functions from the
+[installed Fe fit](../FE/README.md#installed-vacancy-enabled-fe-gibbs-fit) and
+the same affine correction to the embedded Fe `MQMG` endmember. It preserves
+the carbon insertion and interaction terms, liquid exchange and coordination,
+graphite, and cementite. The all-fixed review uses only reported observations
+in its 587-term score. The 603-term historical audit additionally includes 16
+ESPEI driving-force terms at unknown conjugate endpoints; their source
+compositions stay null. The 40 whole-source holdouts and 12 same-source γ
+checks have no objective weight.
+
+At fixed binary coefficients and 101325 Pa, the reported-data score rises
+from 238.696 to 241.375, while the whole-source composition RMSE falls from
+0.2933 to 0.2295 mol%-points. The peritectic rises from 1750.973 to 1752.240 K;
+the graphite/cementite eutectic separation falls from 17.977 to 5.568 K, closer
+to the withheld Chicco–Thorpe separation of 3.50 K. The retained Chicco–Thorpe
+1982 endpoints and Ruer–Goerens endpoints respond in opposite directions.
+
+The generic XML integrity scanner groups the two inherited liquid `MQMX`
+records under one identity. Their exchange exponents are `0 0 0 0` and
+`0 1 0 0`, respectively; the review checks both complete records against
+the control and records the scanner warning. The installed unary validation
+catalog also includes GAS and other checks that do not apply to the detached
+condensed binary. The review instead checks its own phase scopes and native
+equilibrium endpoints on the reloaded XML.
+
+The provisional vacancy closure uses `(FE,VA)₁:(C,VA)₃` for BCC and
+`(FE,VA)₁:(C,VA)₁` for FCC. Write \(m=3\) or \(1\), \(u=y_{\mathrm{VA}}^{(0)}\),
+and \(y=y_{\mathrm C}^{(1)}\). At fixed atom fraction \(x=x_\mathrm C\),
+\(y=(1-u)x/[m(1-x)]\); divide formula energies by \((1-u)+my\).
+Let \(A\) be the unary empty-lattice function, \(L_v=G_f-A\) the unary
+Fe–vacancy interaction, and \(E_C=G_\mathrm{gr}+I_\phi\) the inherited
+interstitial insertion contribution. Use \(G(\mathrm{VA:C})=A+mE_C\) and
+apply \(L_v\) on both interstitial endpoints and the existing FCC interstitial
+interaction on both Fe-site endpoints. The resulting formula energy is
+
+\[
+(1-u)G_\mathrm{Fe}^{\mathrm{occ}}+uA+myE_C+u(1-u)L_v+
+L_\phi y(1-y)+RT[f(u)+mf(y)],\qquad
+f(z)=z\ln z+(1-z)\ln(1-z).
+\]
+
+The closure recovers the pinned arm at \(u=0\) and the installed vacancy
+physics at \(x=0\). It assumes no explicit carbon–vacancy binding; vacancy
+relaxation can still change with carbon because the occupancies and
+normalization change at fixed \(x\). A shift \(m\kappa\) to `VA:C` adds
+\(xu\kappa\) J/mol atoms; probe both signs without treating illustrative
+magnitudes as uncertainty bounds. The empty-lattice endmember is an energy
+per formula term, not an isolated atomic state. This closure is for Fe-rich
+sensitivity; unary Fe does not constrain `VA:C` or interactions involving
+carbon, and the model must not be extrapolated as a carbon-only crystal.
+
+The nominal closure raises the peritectic by 1.197 K to 1753.437 K. It
+raises the graphite and cementite eutectics by 0.024 and 0.012 K, respectively;
+both eutectoids move by less than 0.001 K. None of the three mapped scopes
+shows a split composition set. At all 60 sampled temperature/composition
+states, the exported Gibbs change evaluated at the analytical minimum agrees
+within \(3.3\times10^{-11}\) J/mol atoms. The independent native equilibrium
+comparison resolves 32 of these states under the \(u\ge10^{-6}\) check; the
+remaining native results are retained as numerical diagnostics. The
+\(\kappa=\pm50\) kJ/mol C probes are fixed-composition sensitivities, not
+phase-diagram recalculations or uncertainty bounds. The nominal relaxation
+does not close the remaining peritectic discrepancy. Keep the pinned transfer
+as the comparison reference and treat the closure as provisional.
+
+Local run artifacts: [pinned baseline review](joint-009-fe-baseline/report.html),
+[transfer parity and provenance](joint-009-fe-baseline-transfer/transfer.json),
+and [vacancy relaxation results](joint-010-fe-vacancies/results.json).
+
+Replay from the database repository root into fresh output paths:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+donor=librecalphad_databases/LC-steels-thermo.xml
+export PYTHONPATH="$PWD" PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg
+python "$fe/build_pinned_fe_xml.py" --parent "$fe/joint-008-bcc-curvature" \
+  --donor "$donor" --output /path/to/transfer
+python "$fe/review_fe_baseline.py" --parent "$fe/joint-008-bcc-curvature" \
+  --candidate /path/to/transfer/Fe-C.xml --transfer /path/to/transfer --output /path/to/review
+python "$fe/build_relaxed_fe_xml.py" --pinned /path/to/review/Fe-C.xml \
+  --donor "$donor" --output /path/to/relaxed.xml
+python "$fe/check_fe_vacancies.py" --pinned /path/to/review/Fe-C.xml \
+  --relaxed /path/to/relaxed.xml --review /path/to/review > /path/to/vacancy-checks.json
+```
+
+### Source follow-ups
+
 - [ ] Resolve the [Adcock (1937) archive](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Adcock1937-delta-ferrite.md)'s Fig. A temperature conversion and specimen crosswalk. The raw Table II EMFs and approximate Table III limits are archived disabled. The [1962 JISI exchange](https://archive.org/details/sim_iron-and-steel-institute-journal_1962-02_200_2/page/142/mode/1up) remains access-restricted. Review independent δ–liquid and δ–austenite boundaries, the peritectic, and the α-ferrite holdouts together because both ferrite regions share `BCC_A2`.
 
 ## Deferred: oxygen-bearing liquid alloys
