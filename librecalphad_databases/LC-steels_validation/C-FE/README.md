@@ -16,6 +16,19 @@
 
 - [ ] Resolve the [Adcock (1937) archive](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Adcock1937-delta-ferrite.md)'s Fig. A temperature conversion and specimen crosswalk. The raw Table II EMFs and approximate Table III limits are archived disabled. The [1962 JISI exchange](https://archive.org/details/sim_iron-and-steel-institute-journal_1962-02_200_2/page/142/mode/1up) remains access-restricted. Review independent δ–liquid and δ–austenite boundaries, the peritectic, and the α-ferrite holdouts together because both ferrite regions share `BCC_A2`.
 
+## Deferred: oxygen-bearing liquid alloys
+
+- [ ] Extend liquid model coverage to Fe–C–O and the full systems
+  C–Co–Fe–O, C–Fe–Mo–O, C–Fe–O–W, C–Fe–O–V, C–Fe–Nb–O and C–Fe–O–Ta
+  before converting the corresponding Suzuki (1970) assays. The
+  [source handoff](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Suzuki1970-liquid-carbon-oxygen.md#conversion-after-liquid-model-coverage)
+  gives the table and reference-heat candidates for relative `ACR_C`
+  and `ACR_O`, the missing oxygen assays, and the Nb holds. Start with the
+  Co series and verify the liquid phase and finite chemical potentials at
+  both sample and reference compositions. The cited Fe–C–O, Ni, Cr and P
+  summaries require their own primary data. None of these series is a
+  binary Fe–C fit input.
+
 ## Deferred: vapor
 
 - [ ] Revisit the atomic gas trial (`joint-006-gas`) after the condensed assessment. The unrestricted calculation selected a high-carbon `BCC_A2` phase plus gas at the isolated liquid–gas–graphite tangents at 1, 10, and 100 kPa. Recheck this extrapolation against the improved condensed models before using the calculated alloy vapor boundaries.
