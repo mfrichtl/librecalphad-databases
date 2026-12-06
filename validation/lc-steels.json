@@ -4,6 +4,15 @@
     "gas-c": {"phase": "GAS", "components": ["C"], "sublattices": [{"C": 1}]},
     "gas-fe": {"phase": "GAS", "components": ["FE"], "sublattices": [{"FE": 1}]},
     "liquid-fe": {"phase": "LIQUID", "components": ["FE"], "sublattices": [{"FE": 1}]},
+    "bcc-fe-occupied": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 1, "VA": 0}, {"VA": 1}]},
+    "fcc-fe-occupied": {"phase": "FCC_A1", "components": ["FE", "VA"], "sublattices": [{"FE": 1, "VA": 0}, {"VA": 1}]},
+    "bcc-fe-a3": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999998930006588, "VA": 1.0699934115191092e-7}, {"VA": 1}]},
+    "fcc-fe-a3": {"phase": "FCC_A1", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999987586257617, "VA": 1.2413742382886034e-6}, {"VA": 1}]},
+    "bcc-fe-a4": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999827240903896, "VA": 1.727590961047433e-5}, {"VA": 1}]},
+    "fcc-fe-a4": {"phase": "FCC_A1", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999016161063439, "VA": 9.838389365608457e-5}, {"VA": 1}]},
+    "bcc-fe-melt": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999537868085477, "VA": 4.621319145228481e-5}, {"VA": 1}]},
+    "bcc-fe-1750": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999686450389323, "VA": 3.1354961067684736e-5}, {"VA": 1}]},
+    "fcc-fe-1350": {"phase": "FCC_A1", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999920142778149, "VA": 7.985722185053848e-6}, {"VA": 1}]},
     "graphite": {"phase": "GRAPHITE_A9", "components": ["C"], "sublattices": [{"C": 1}]},
     "diamond": {"phase": "DIAMOND_A4", "components": ["C"], "sublattices": [{"C": 1}]},
     "liquid-c": {"phase": "LIQUID", "components": ["C"], "sublattices": [{"C": 1}]}
@@ -23,6 +32,46 @@
       "source": "LC-steels_validation/C/README.md#installed-monatomic-carbon-gas; installed model prediction",
       "property": "CPM", "T": 298.15, "P": 101325, "terms": {"gas-c": 1},
       "expected": 20.83865979, "atol": 1e-8
+    },
+    "Fe occupied alpha enthalpy reference": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived reference convention",
+      "property": "HM", "T": 298.15, "P": 100000, "terms": {"bcc-fe-occupied": 1},
+      "expected": 0.0, "atol": 1e-7
+    },
+    "Fe occupied alpha room-temperature entropy": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
+      "property": "SM", "T": 298.15, "P": 100000, "terms": {"bcc-fe-occupied": 1},
+      "expected": 26.817162947238145, "atol": 1e-8
+    },
+    "Fe BCC vacancy Gibbs correction at 1750 K": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; model prediction at archived vacancy fraction",
+      "property": "GM", "T": 1750.0, "P": 100000, "terms": {"bcc-fe-1750": 1, "bcc-fe-occupied": -1},
+      "expected": -0.456331039, "atol": 1e-7
+    },
+    "Fe FCC vacancy Gibbs correction at 1350 K": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; model prediction at archived vacancy fraction",
+      "property": "GM", "T": 1350.0, "P": 100000, "terms": {"fcc-fe-1350": 1, "fcc-fe-occupied": -1},
+      "expected": -0.0896442365, "atol": 1e-7
+    },
+    "Fe A3 Gibbs crossing at selected model occupancies": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
+      "property": "GM", "T": 1183.5596529700588, "P": 100000, "terms": {"fcc-fe-a3": 1, "bcc-fe-a3": -1},
+      "expected": 0.0, "atol": 1e-6
+    },
+    "Fe A4 Gibbs crossing at selected model occupancies": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
+      "property": "GM", "T": 1666.2981264021196, "P": 100000, "terms": {"bcc-fe-a4": 1, "fcc-fe-a4": -1},
+      "expected": 0.0, "atol": 1e-6
+    },
+    "Fe melting Gibbs crossing at selected BCC occupancy": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; imposed crossing in the archived fit",
+      "property": "GM", "T": 1809.15, "P": 100000, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
+      "expected": 0.0, "atol": 1e-6
+    },
+    "Fe latent heat of fusion at selected BCC occupancy": {
+      "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
+      "property": "HM", "T": 1809.15, "P": 100000, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
+      "expected": 13692.542922748115, "atol": 1e-6
     },
     "Fe liquid–gas Gibbs crossing": {
       "source": "ESPEI-datasets: datasets/1-unary/Fe/equilibrium-thermochemical/FE-GM_VAP-LIQUID-GAS-JANAF-Fe003.json",

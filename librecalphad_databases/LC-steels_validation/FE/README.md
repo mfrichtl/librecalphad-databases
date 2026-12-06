@@ -4,9 +4,10 @@
 
 [`fe-validation-evidence.tar.xz`](fe-validation-evidence.tar.xz) is the
 Git-tracked evidence archive for unary Fe. It carries forward the latest
-detached condensed fit and its checks, plus the current installed BCC, FCC,
-liquid, and Nave Fe I gas fit evidence. The detached fit is a comparison
-reference; it has no installation approval.
+condensed fit and its checks, plus the earlier BCC, FCC, liquid, and Nave Fe I
+gas installation evidence. The main vacancy-enabled fit is now
+[installed](#installed-vacancy-enabled-fe-gibbs-fit); the other archived
+variants remain comparisons.
 
 From the database repository root, extract and verify the archive, then open
 the reports in a browser:
@@ -39,7 +40,7 @@ replay also needs the control XMLs and saved helper.
 | --- | --- |
 | `vacancies-joint-001`, `vacancies-joint-002-morris`, `vacancies-joint-003-melt`, `vacancies-joint-004-ferrier` | The [model-selection record](joint-vacancy-model-selection.md) and retained Desai report trace the progression from fixed liquid through the Morris drops, imposed melting, reciprocal Ferrier holdouts, and Desai A4 controls. Earlier driver revisions are `dc5be64`, `4582009`, `c465944`, and `e436499`. |
 | `vacancies-doppler-001` | `vacancies-doppler-002` preserves the signal comparison and identifies the literature curves as shape proxies with no absolute occupancy. Their published activation energies use δ data, so their α-only response fits are not independent δ tests. |
-| Five previous `*-installed-fit.tar.xz` files | The current four installed evidence sets are consolidated below. The superseded empirical gas archive is available in Git at `ceb8ff4`, alongside the four original archives. |
+| Five previous `*-installed-fit.tar.xz` files | The four historical installation evidence sets are consolidated below. The superseded empirical gas archive is available in Git at `ceb8ff4`, alongside the four original archives. |
 
 Save new Fe Cp and Gibbs-energy candidate bundles in separate run directories.
 For ongoing fitting, see the shared
@@ -75,7 +76,7 @@ PYTHONPATH=. python "$pattison/inputs/review.py" \
 
 ### Open issues and next evidence
 
-1. **Liquid enthalpy versus fusion.** The main fit predicts 13.7005 kJ/mol Fe at
+1. **Liquid enthalpy versus fusion.** The main vacancy-free fit predicts 13.7005 kJ/mol Fe at
    the imposed 1809.15 K melt. Raising liquid enthalpy by 0.700 kJ/mol to match
    Vollmer worsens the Morris, Ferrier–Olette, and Schaefers liquid drop scores.
    Reciprocal Morris/Ferrier holdouts give 347/525 J/mol Fe liquid RMSE,
@@ -96,7 +97,7 @@ PYTHONPATH=. python "$pattison/inputs/review.py" \
    measurement range before assigning more weight to the indirect fusion
    estimate. Test residual slopes across independent drop series before
    releasing a liquid Cp term.
-2. **Solid transition heats and source overlap.** The main fit yields
+2. **Solid transition heats and source overlap.** The main vacancy-free fit yields
    A3 at 1183.598 K / 953.8 J/mol Fe and A4 at 1666.349 K / 806.4 J/mol Fe.
    The 1667 K / 850 ± 80 J/mol Fe Desai selection partly shares Braun
    evidence; Sale–Normanton's quoted 765 ± 22 J/mol Fe is a sensitivity.
@@ -222,12 +223,80 @@ liquid drops are comparison-only, including their undercooled points.
 Omit `--constrain-melt` for
 the fixed-liquid Morris refit, or both flags for the original source selection.
 
-## Installed Fe evidence
+## Installed vacancy-enabled Fe Gibbs fit
 
-These are the installed pairs, with their reviews and receipts. Each phase
-directory preserves the original archive's internal paths:
+[`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses
+`detached/gibbs-joint-006-fixed-cp/braun-holdout-evaluated/vacancies-trf.xml`
+from archive revision `990d0e5`. The selected XML has SHA-256
+`bcc0df21680d65d9858f2968f890759ac4a2c8f921d956bc24e8d3e94cf650d6`.
+Its Desai seed is byte-identical to the prior live XML from `b4c4a32`
+(`0d2ebe407e12d9610b13a0ed47930895b0bfe6b03d164828009ffefeb5f0d01a`).
+The companion registry and plugin are recorded in
+[`librecalphad-refstates`](https://github.com/mfrichtl/librecalphad-refstates)
+commit `e73293ef202494c17cf80ccdeaa921dac0c2d298`.
+The TRF fit converged at \(Q=6.31304412943\) with no active bounds; no
+optimization was performed for installation.
 
-| Phase | Installed Cp / Gibbs pair | Standalone review (relative to extracted archive) |
+The sublattices are `(FE,VA)₁:(VA)₃` for BCC and `(FE,VA)₁:(VA)₁` for FCC.
+`GHSERFE` (through `GBCCFE`) and `GFCCFE` carry the archived complete occupied
+Gibbs functions, including corrected Xiong magnetism; the old solid native
+parameters and magnetic hints are removed to avoid double counting. The
+occupied fit adds \(-k_\phi(T-298.15\,\mathrm K)^2/(2\cdot1500\,\mathrm K)\)
+to the seed Gibbs energy, with the Desai-matched slopes fixed at
+−0.5846388000535442 (BCC) and −0.3850493353992742 (FCC) J/(mol·K).
+FCC also adds \(b_G-b_S(T-1400\,\mathrm K)\), with fitted
+\(b_G=84.61405595470033\) J/mol and \(b_S=-0.15161208177344251\) J/(mol·K).
+The occupied α reference at 298.15 K and the 1811 K solid-model breakpoint
+are preserved.
+
+The archived empty-lattice energy is \(A=250000\) J/mol sites in each solid,
+with order-zero interaction \(L=G_f-A\). For the fixed central vacancy
+model, \(G_f=H_f-1.5RT\) with \(H_f=172708.744501\) J/mol (BCC) and
+148587.411470 J/mol (FCC). Below \(T_C=1042.28732444\) K the BCC \(G_f\)
+also includes \(20261.919746(1-T/T_C)^3\) J/mol. The entropy \(S_f/R=1.5\)
+is assumed. The predicted relaxed Fe-site vacancy fractions are 31.355 ppm
+in BCC at 1750 K and 7.986 ppm in FCC at 1350 K.
+
+`GLIQFE` and `GGASFE` both receive \(\Delta H-T\Delta S\), where
+\(\Delta H=-727.3741062036597\) J/mol and
+\(\Delta S=-0.6482366369785901\) J/(mol·K). This transfers the fitted liquid
+enthalpy and melt-constrained entropy correction and preserves the existing
+Fe vaporization anchors. It leaves both heat capacities, the liquid native
+parameters, and the 846-level gas partition sum fixed. The compound-energy
+transfer leaves carbon records and SER metadata unchanged.
+
+| Fe transition | Temperature (K) | Enthalpy change (kJ/mol Fe) |
+| --- | ---: | ---: |
+| α BCC → γ FCC | 1183.559653 | 0.951427 |
+| γ FCC → δ BCC | 1666.298126 | 0.797500 |
+| δ BCC → liquid (imposed temperature) | 1809.150000 | 13.692543 |
+| Liquid → gas (preserved JANAF anchors) | 3133.345000 | 349.585000 |
+
+The condensed transitions use 100000 Pa; the vaporization checks use
+101325 Pa as in the original gas installation. The integrity scan passes,
+and all 24 [catalog checks](../../../validation/lc-steels.json) pass both
+with and without prior-XML impact selection. The new condensed catalog rows
+use fixed site fractions from the relaxed model; vacancy minimization was
+checked separately.
+
+Fresh ESPEI 0.9.1 generation with pycalphad `0.12.0+twostate.981af50` and
+pycalphad-xml `0.1.1` reproduced the four occupied Fe endmembers using a
+[disposable seed](../../../docs/unary-reference-state-export.md#complete-occupied-gibbs-intervals-for-fe-solids).
+The staged solids match the selected XML in G/H/S/Cp, including both sides
+of their magnetic and 1811 K breakpoints. The regenerated solid XML
+round-trip differed by at most \(4.8\times10^{-7}\) J/mol in G/H and
+\(2\times10^{-13}\) J/(mol·K) in S/Cp on the tested temperature and site
+fraction grid. Separate minimization reproduced the condensed transitions
+and vacancy fractions. The detached C–Fe MQM zero-curvature assessment
+(`C-FE/joint-008-bcc-curvature/Fe-C-zero.xml`) retains its prior unary
+baseline for a matched comparison with frozen binary coefficients.
+
+## Historical Fe installation evidence
+
+The archive preserves the original review and receipt paths for the earlier
+installation pairs:
+
+| Phase | Earlier Cp / Gibbs pair | Standalone review (relative to extracted archive) |
 | --- | --- | --- |
 | BCC | `fe-bcc-003` / `fe-bcc-thermo-004` | `installed/bcc/fe-bcc-assessment/report.html` |
 | FCC | `cp` in `fe-fcc-bendick-high-sensitivity-001` / its corrected Gibbs stage | `installed/fcc/fe-fcc-assessment/report.html` |
@@ -236,7 +305,7 @@ directory preserves the original archive's internal paths:
 
 ### Magnetic convention of the installed fits
 
-| Installed fit | Xiong convention used |
+| Earlier installation | Xiong convention used |
 | --- | --- |
 | `BCC_A2` (`fe-bcc-003` / `fe-bcc-thermo-004`) | **Previous**: Xiong as implemented in pycalphad 0.11.2 |
 | `FCC_A1` (`fe-fcc-bendick-high-sensitivity-001`) | **Previous**: Xiong as implemented in pycalphad 0.11.2, even though the magnetic coefficients were fixed |
@@ -248,10 +317,10 @@ outside the \(0.63570895(1/p-1)\) multiplier. **New fits use the corrected
 Xiong equation**, with that term inside the multiplier and zero magnetic
 contribution for non-positive moments. See the
 [equations and engine requirement](../../../docs/unary-reference-state-export.md#magnetic-cp-and-ghs-convention).
-The installed coefficients, XML, and archived results have not been refitted
-or changed. Use the recorded software for historical replay. When reassessing
-these fits, compare a new candidate against the archived baseline and review
-any effect on the Gibbs calibration before changing an installed reference.
+Use the recorded software and archived XML for historical replay. The
+current solids embed the corrected convention from the selected fit. The
+liquid retains its native parameters; use the engine recorded for the
+current installation to reproduce its thermodynamics.
 
 ### Replay limitations
 
@@ -286,9 +355,9 @@ Historical labels and references describe the stages as originally reviewed.
   fixed-pressure coexistence targets. The empirical fit bundle itself is
   superseded. The neutral partition sum does not validate real alloy vapor.
 
-## Installed FCC Fe assessment
+## Earlier FCC Fe assessment
 
-The installed `FCC_A1` `FE:VA` fit is recorded in LC-steels commit `29db7dc`,
+The earlier `FCC_A1` `FE:VA` fit is recorded in LC-steels commit `29db7dc`,
 with the matching `FE-FCC_A1` registry entry in `librecalphad-refstates` commit
 `9a964b4`. The basis is per mole of Fe atoms, excluding vacancies, with no
 site-ratio conversion. The installed fit used the
@@ -469,8 +538,8 @@ liquid–BCC Gibbs equality and a fusion enthalpy of 13.807 kJ/mol Fe at
 1809 K. The 1811 K solid-model cutoff is unchanged and is not an additional
 fit target.
 
-The selected `cp-001` and `gibbs-001` pair is installed in
-`LC-steels-thermo.xml` and used the
+The original installation of `cp-001` and `gibbs-001` in
+`LC-steels-thermo.xml` used the
 [previous Xiong convention](#magnetic-convention-of-the-installed-fits).
 The approved change replaces `GLIQFE` and native Fe
 `GD`, sets the LIQUID phase hint to `p=0.25`, and updates only `FE-LIQUID`
@@ -490,14 +559,15 @@ The selected pair is `fe-gas/cp-004` and `fe-gas/gibbs-002`
 The live [`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses the
 neutral Fe electronic partition sum in `GGASFE` and has no native `GD`
 on GAS. The companion LCRefState registry carries the same fixed
-partition and affine offsets under `FE-GAS`. Carbon GAS, condensed
-endmembers, phase definitions and hints, SER, and the generation seed
-are unchanged.
+partition and affine offsets under `FE-GAS`. The original gas installation
+left the rest of the database and the generation seed unchanged.
 
-The Gibbs calibration fixes \(H_0=409357.2345795241\) J/mol Fe and
-\(S_0=159.35813337964555\) J/(mol Fe·K) using the installed Fe liquid
-and the two evaluated [JANAF Fe-003](https://janaf.nist.gov/tables/Fe-003.html)
-coexistence anchors. The installed model reproduces 3133.345 K and
+The original Gibbs calibration used \(H_0=409357.2345795241\) J/mol Fe and
+\(S_0=159.35813337964555\) J/(mol Fe·K). With the
+[liquid and gas shift](#installed-vacancy-enabled-fe-gibbs-fit), the installed
+gas offsets are \(H_0=408629.8604733204\) J/mol Fe and
+\(S_0=158.70989674266696\) J/(mol Fe·K). The installed model still reproduces the
+[JANAF Fe-003](https://janaf.nist.gov/tables/Fe-003.html) anchors at 3133.345 K and
 349.585 kJ/mol Fe at the fixed review pressure of 101325 Pa, using the
 1-bar anchors without pressure conversion. No pressure term or adjustable
 Cp parameter is used. Cp RMSE is 0.00965 J/(mol Fe·K) against Hultgren at

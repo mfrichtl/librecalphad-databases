@@ -82,6 +82,23 @@ The fitted mode temperatures are retained in the registry; exponent constants
 use XML precision in the generated expression. This registry representation
 does not add support to the generic symbolic integrator or Fe trial commands.
 
+### Complete occupied Gibbs intervals for Fe solids
+
+The approved [vacancy-enabled Fe installation](../librecalphad_databases/LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit)
+uses LCRefState's `gibbs_intervals` representation for `FE` and `FE-FCC_A1`.
+The plugin reads the archived lower-inclusive, upper-exclusive temperature
+branches as complete occupied Gibbs energies in J/mol Fe. `FE-BCC_A2` still
+aliases `GHSERFE`. These two solid references replace the corresponding
+native Fe contributions; the empty-lattice endmembers and Fe–vacancy
+interactions remain CEF records in the database.
+
+To check regeneration, use a disposable seed with the installed sublattices,
+vacancy parameters, and liquid native contributions. Clear the occupied Fe
+`G` records and corresponding symbols for the four phases being regenerated,
+then run fresh ESPEI generation with the coordinated registry revision. The
+historical `LC-steels-input.xml` and `phase_models.json` describe vacancy-free
+solid seeds and do not reproduce the current solid representation.
+
 ## Scoped transfer and audits
 
 The subsequent [endmember implementation layer](endmember-implementation.md) now
