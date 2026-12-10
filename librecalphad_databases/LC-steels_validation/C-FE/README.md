@@ -102,6 +102,49 @@ python "$fe/check_fe_vacancies.py" --pinned /path/to/review/Fe-C.xml \
   --relaxed /path/to/relaxed.xml --review /path/to/review > /path/to/vacancy-checks.json
 ```
 
+### Molar volume and the pressure-aware objective
+
+`fit_pressure.py` derives a new XML and objective from the hash-verified
+`joint-009-fe-baseline`. It adds Lu et al.'s pressure-paper `V0`/`VA` pairs
+to the pinned BCC and FCC Fe:VA endmembers. The MQM liquid uses the same
+Fe volume in its Fe:VA `MQMG` energy because the installed MQM model
+does not evaluate native volume records. The Fe₃C endmember uses
+Schneider–Inden Table 3's `5.847e-6 m³/mol atoms` as a constant,
+represented by `V0 = 2.3388e-5 m³/mol formula` on the 3:1 sublattices.
+The source records and implementation conventions are in the
+[volume guides](../../../docs/molar-volume.md) and
+[carbide source inventory](../../../docs/carbon-molar-volume-sources.md).
+
+The new terms use the native 101325 Pa energy reference and linear pressure
+work. Activity and formation use the reference at each row's pressure;
+the pure-liquid Fe term cancels for Fe activity. Retained phase boundaries,
+composition endpoints and holdouts are at 101325 Pa, so they supply no
+constraint on the new pressure terms. The fixed-coefficient replay retains
+the same 587 reported-data terms and audits the 16 additional historical
+terms separately. The [local derivative](joint-011-pressure/report.md)
+contains the reloaded XML, source hashes, residuals and pressure probes.
+At fixed coefficients the reported-data \(Q\) changes from 241.37452333
+to 241.37454827. The largest shift across the 46 off-reference Scheil
+FCC carbon-activity rows is 0.03891 J/mol C; the 21 Ueda Fe activity
+rows are unchanged. The reloaded XML reproduces the reference-pressure
+holdouts and the invariants in the graphite and cementite phase scopes.
+
+From the database repository root, with the science environment and
+`PYTHONPATH` as above:
+
+```sh
+python "$fe/fit_pressure.py" --parent "$fe/joint-009-fe-baseline" \
+  --datasets ../ESPEI-datasets --output /path/to/new-pressure-replay
+```
+
+Add `--refit` to run a separate deterministic binary fit to the same
+reported rows and weights. The output distinguishes `Fe-C.xml` (fixed
+replay) and `Fe-C-refit.xml` (new fitted coefficients); the Fe and cementite
+volume terms are fixed in both. A [separate verification run](joint-011-pressure-refit-check/report.md)
+reduced the fitted score to 239.14913, while the whole-source endpoint
+RMSE rose from 0.22949 to 0.24640 mol%-points. Retain the fixed replay as
+the comparison baseline.
+
 ### Source follow-ups
 
 - [ ] Resolve the [Adcock (1937) archive](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Adcock1937-delta-ferrite.md)'s Fig. A temperature conversion and specimen crosswalk. The raw Table II EMFs and approximate Table III limits are archived disabled. The [1962 JISI exchange](https://archive.org/details/sim_iron-and-steel-institute-journal_1962-02_200_2/page/142/mode/1up) remains access-restricted. Review independent δ–liquid and δ–austenite boundaries, the peritectic, and the α-ferrite holdouts together because both ferrite regions share `BCC_A2`.
