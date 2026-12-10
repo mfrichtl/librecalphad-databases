@@ -55,6 +55,7 @@ The test suite uses isolated fixtures and does not require those checkouts.
 
 - [Database testing and validation](docs/database-testing.md)
 - [Unary export and LCRefState](docs/unary-reference-state-export.md)
+- [Molar-volume parameters and pycalphad reproduction](docs/molar-volume.md)
 - [Thermochemical trials](docs/thermochemical-trials.md) and
   [nonstable baselines](docs/nonstable-unary-baselines.md)
 - [Joint phase fitting with ESPEI](docs/joint-phase-fitting.md)
