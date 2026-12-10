@@ -146,13 +146,22 @@ database extrapolation.
    \(G,H,S,C_p\) and phase equilibria before deciding whether a fit
    needs revisiting. In particular, independently verify
    \(\partial G/\partial P\) and `VM` on the **same basis**: the installed
-   code divides the reported `VM` by the site normalization but the
-   `vol` contribution in the zero-`VK` path retains the formula basis.
-   An isolated MgO formula reproduced that difference.
+   code applies the site normalization to both `VM` and total `GM`.
+   The raw zero-`VK` `model.models["vol"]` contribution is on the
+   formula basis, before that normalization. An isolated nonmagnetic
+   MgO model at 298.15 K gave \(5.6250\times10^{-6}\ \mathrm{m^3/mol\
+   atoms}\) for both `VM` and \(\partial GM/\partial P\); differentiating
+   the raw `vol` term gave twice that value, per mole of MgO.
 4. Recalculate volume and the relevant energy properties after reloading the
    exported database. Keep checked source observations, published
    parameters, normalized parameters and predictions distinct in the run
    evidence. Preserve the existing TDB until there is a reviewed integration.
+
+The [detached Fe unary comparison](../librecalphad_databases/LC-steels_validation/FE/molar-volume-review.md)
+shows the effect of pycalphad's 1-atm pressure origin on an assessment
+whose condensed-phase checks use 1 bar. Keep the pressure origin
+consistent with the energy reference rather than refitting to remove
+the offset.
 
 ### Differences to resolve before copying from `mf-volume.tdb`
 
