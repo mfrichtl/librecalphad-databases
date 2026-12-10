@@ -71,6 +71,8 @@
     <Parameter type="G">GBCCFE<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="G">JVBCVAC<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="VA"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="G">JVBCINT<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/><Constituent refid="VA"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
+    <Parameter type="V0">7.015e-6<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
+    <Parameter type="VA">3.3699e-5*T + 8.248e-9*T**2<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
   </Phase>
   <Phase id="FCC_A1">
     <Model type="CEF">
@@ -87,6 +89,8 @@
     <Parameter type="G">GFCCFE<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="G">JVFCVAC<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="VA"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="G">JVFCINT<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/><Constituent refid="VA"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
+    <Parameter type="V0">6.721e-6<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
+    <Parameter type="VA">6.9790e-5*T<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
   </Phase>
   <Phase id="GAS">
     <Model type="CEF">
@@ -157,6 +161,8 @@
       <Interval in="T" lower="0.0" upper="10000.0">5.50125821054473</Interval>
     </Parameter>
     <Parameter type="G">1.0*GLIQFE<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site></ConstituentArray></Parameter>
+    <Parameter type="V0">6.857e-6<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site></ConstituentArray></Parameter>
+    <Parameter type="VA">7.3272e-5*T + 5.3155e-9*T**2<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site></ConstituentArray></Parameter>
     <Parameter type="THETA">
       <Order>0</Order>
       <ConstituentArray>

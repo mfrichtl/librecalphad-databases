@@ -35,12 +35,12 @@
     },
     "Fe occupied alpha enthalpy reference": {
       "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived reference convention",
-      "property": "HM", "T": 298.15, "P": 100000, "terms": {"bcc-fe-occupied": 1},
+      "property": "HM", "T": 298.15, "P": 101325, "terms": {"bcc-fe-occupied": 1},
       "expected": 0.0, "atol": 1e-7
     },
     "Fe occupied alpha room-temperature entropy": {
       "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
-      "property": "SM", "T": 298.15, "P": 100000, "terms": {"bcc-fe-occupied": 1},
+      "property": "SM", "T": 298.15, "P": 101325, "terms": {"bcc-fe-occupied": 1},
       "expected": 26.817162947238145, "atol": 1e-8
     },
     "Fe BCC vacancy Gibbs correction at 1750 K": {
@@ -55,23 +55,68 @@
     },
     "Fe A3 Gibbs crossing at selected model occupancies": {
       "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
-      "property": "GM", "T": 1183.5596529700588, "P": 100000, "terms": {"fcc-fe-a3": 1, "bcc-fe-a3": -1},
+      "property": "GM", "T": 1183.5596529700588, "P": 101325, "terms": {"fcc-fe-a3": 1, "bcc-fe-a3": -1},
       "expected": 0.0, "atol": 1e-6
     },
     "Fe A4 Gibbs crossing at selected model occupancies": {
       "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
-      "property": "GM", "T": 1666.2981264021196, "P": 100000, "terms": {"bcc-fe-a4": 1, "fcc-fe-a4": -1},
+      "property": "GM", "T": 1666.2981264021196, "P": 101325, "terms": {"bcc-fe-a4": 1, "fcc-fe-a4": -1},
       "expected": 0.0, "atol": 1e-6
     },
     "Fe melting Gibbs crossing at selected BCC occupancy": {
       "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; imposed crossing in the archived fit",
-      "property": "GM", "T": 1809.15, "P": 100000, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
+      "property": "GM", "T": 1809.15, "P": 101325, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
       "expected": 0.0, "atol": 1e-6
     },
     "Fe latent heat of fusion at selected BCC occupancy": {
       "source": "LC-steels_validation/FE/README.md#installed-vacancy-enabled-fe-gibbs-fit; archived model prediction",
-      "property": "HM", "T": 1809.15, "P": 100000, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
+      "property": "HM", "T": 1809.15, "P": 101325, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
       "expected": 13692.542922748115, "atol": 1e-6
+    },
+    "Fe occupied alpha enthalpy at 1 bar": {
+      "source": "LC-steels_validation/FE/README.md#installed-fe-molar-volume; archived anchor plus pressure work",
+      "property": "HM", "T": 298.15, "P": 100000, "terms": {"bcc-fe-occupied": 1},
+      "expected": -0.009287442172969493, "atol": 1e-7
+    },
+    "Fe occupied alpha entropy at 1 bar": {
+      "source": "LC-steels_validation/FE/README.md#installed-fe-molar-volume; archived anchor plus pressure work",
+      "property": "SM", "T": 298.15, "P": 100000, "terms": {"bcc-fe-occupied": 1},
+      "expected": 26.817163310071493, "atol": 1e-8
+    },
+    "Fe A3 Gibbs difference at archived crossing and 1 bar": {
+      "source": "LC-steels_validation/FE/README.md#installed-fe-molar-volume; archived anchor plus pressure work",
+      "property": "GM", "T": 1183.5596529700588, "P": 100000, "terms": {"fcc-fe-a3": 1, "bcc-fe-a3": -1},
+      "expected": 0.00011335813480354076, "atol": 1e-6
+    },
+    "Fe A4 Gibbs difference at archived crossing and 1 bar": {
+      "source": "LC-steels_validation/FE/README.md#installed-fe-molar-volume; archived anchor plus pressure work",
+      "property": "GM", "T": 1666.2981264021196, "P": 100000, "terms": {"bcc-fe-a4": 1, "fcc-fe-a4": -1},
+      "expected": -0.00005604009927039251, "atol": 1e-6
+    },
+    "Fe melting Gibbs difference at archived crossing and 1 bar": {
+      "source": "LC-steels_validation/FE/README.md#installed-fe-molar-volume; archived anchor plus pressure work",
+      "property": "GM", "T": 1809.15, "P": 100000, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
+      "expected": -0.00040595790071751986, "atol": 1e-6
+    },
+    "Fe fusion enthalpy difference at archived crossing and 1 bar": {
+      "source": "LC-steels_validation/FE/README.md#installed-fe-molar-volume; archived anchor plus pressure work",
+      "property": "HM", "T": 1809.15, "P": 100000, "terms": {"liquid-fe": 1, "bcc-fe-melt": -1},
+      "expected": 13692.543116587378, "atol": 1e-6
+    },
+    "Fe occupied BCC molar volume": {
+      "source": "ESPEI-datasets: datasets/1-unary/Fe/volume/FE-VOLUME_MODEL_V0-BCC_A2-Lu2005-pressure-table-1.json; V0 exp(VA), without magnetic volume",
+      "property": "VM", "T": 298.15, "P": 101325, "terms": {"bcc-fe-occupied": 1},
+      "expected": 7.0910346682060115e-6, "atol": 1e-14
+    },
+    "Fe occupied FCC molar volume": {
+      "source": "ESPEI-datasets: datasets/1-unary/Fe/volume/FE-VOLUME_MODEL_V0-FCC_A1-Lu2005-pressure-table-1.json; V0 exp(VA)",
+      "property": "VM", "T": 1200, "P": 101325, "terms": {"fcc-fe-occupied": 1},
+      "expected": 7.308111919018864e-6, "atol": 1e-14
+    },
+    "Fe liquid molar volume": {
+      "source": "ESPEI-datasets: datasets/1-unary/Fe/volume/FE-VOLUME_MODEL_V0-LIQUID-Lu2005-pressure-table-1.json; V0 exp(VA)",
+      "property": "VM", "T": 2000, "P": 101325, "terms": {"liquid-fe": 1},
+      "expected": 8.109822880952619e-6, "atol": 1e-14
     },
     "Fe liquid–gas Gibbs crossing": {
       "source": "ESPEI-datasets: datasets/1-unary/Fe/equilibrium-thermochemical/FE-GM_VAP-LIQUID-GAS-JANAF-Fe003.json",

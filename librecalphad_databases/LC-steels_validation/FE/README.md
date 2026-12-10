@@ -291,12 +291,26 @@ and vacancy fractions. The detached C–Fe MQM zero-curvature assessment
 (`C-FE/joint-008-bcc-curvature/Fe-C-zero.xml`) retains its prior unary
 baseline for a matched comparison with frozen binary coefficients.
 
-**Molar volume is not included in the installed unary Fe fit.**
-`LC-steels-thermo.xml` has no Fe `V0`, `VA`, `VC` or `VK` records,
-and no volume-derived pressure correction was part of the fit.
-The [detached molar-volume comparison](molar-volume-review.md) used Lu's
-volume parameters only in review copies and found no need to refit the
-ambient-pressure Gibbs energy.
+### Installed Fe molar volume
+
+The unary Fe Gibbs fit did not use molar volume. `LC-steels-thermo.xml`
+now adds Lu, Selleby and Sundman's pressure-paper `V0`/`VA` pairs to
+occupied BCC `FE:VA`, FCC `FE:VA` and liquid `FE`, leaving the fitted
+Gibbs coefficients unchanged. The [molar-volume review](molar-volume-review.md)
+links the three exact source records and documents the pressure comparison.
+No `VC` or `VK` is installed: the active engine provides linear pressure
+work and no magnetic volume or compression for these records.
+
+The new energy is \(\Delta G_M=(P-101325)V_M(T)\), with \(P\) in Pa and
+\(V_M\) in m³/mol atoms. The pressure paper's reference is 100000 Pa;
+the installed pressure work uses the engine's 101325 Pa reference. The
+catalog retains the archived enthalpy, entropy and crossing anchors at
+101325 Pa, where the correction vanishes. At 100000 Pa it also checks
+those same states against the archived values plus the analytical
+corrections \(\Delta H_M=(P-101325)(V_M-T\,dV_M/dT)\) and
+\(\Delta S_M=-(P-101325)dV_M/dT\). The archived crossing temperatures
+are probes in the 1-bar checks; the corrected Gibbs differences there
+need not be zero.
 
 ## Historical Fe installation evidence
 

@@ -155,8 +155,8 @@ def check_assessments(database, catalog, *, baseline=None):
             if temperature <= 0 or pressure <= 0:
                 raise ValueError("T and P must be positive")
             prop = check["property"]
-            if prop not in ("GM", "HM", "SM", "CPM"):
-                raise ValueError("property must be GM, HM, SM or CPM")
+            if prop not in ("GM", "HM", "SM", "CPM", "VM"):
+                raise ValueError("property must be GM, HM, SM, CPM or VM")
             coefficients = {name: _number(coefficient) for name, coefficient in terms.items()}
             if any(coefficient == 0 for coefficient in coefficients.values()):
                 raise ValueError("omit states with a zero coefficient")

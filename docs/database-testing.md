@@ -52,9 +52,10 @@ rows, add suitable comparisons or record the gap with the assessment review.
   Declare phase, components and site fractions in sublattice order. Include
   zero fractions explicitly for other constituents active in the selected
   component set. A row supplies temperature (K), pressure (Pa), one property
-  (`GM`, `HM`, `SM` or `CPM`), and the state coefficients. A difference uses
+   (`GM`, `HM`, `SM`, `CPM` or `VM`), and the state coefficients. A difference uses
   `+1` for the target and `−1` for its comparator. The quantities are pycalphad
-  molar outputs: J/mol atoms for G and H, J/(mol atoms·K) for S and Cp; site
+   molar outputs: J/mol atoms for G and H, J/(mol atoms·K) for S and Cp,
+   and m³/mol atoms for V; site
   ratios come from the database. Use `expected` and an absolute `atol` in the
   same units, or `above`/`below` for a strict bound. A phase crossing normally
   needs checks on both sides.
