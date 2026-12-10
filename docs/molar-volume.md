@@ -181,3 +181,6 @@ remain distinct. In particular:
 See [`mf-volume.tdb`](../librecalphad_databases/mf-volume.tdb) for its
 source tags and active parameter selections. This guide does not
 select a replacement model or establish native pressure support.
+The [unary C and Fe–C source inventory](carbon-molar-volume-sources.md)
+traces the carbide citations and identifies sources for the missing
+carbon and Fe–C solution volume records.

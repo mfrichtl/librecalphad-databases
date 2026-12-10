@@ -291,9 +291,12 @@ and vacancy fractions. The detached C–Fe MQM zero-curvature assessment
 (`C-FE/joint-008-bcc-curvature/Fe-C-zero.xml`) retains its prior unary
 baseline for a matched comparison with frozen binary coefficients.
 
-The [molar-volume comparison](molar-volume-review.md) checks this installed
-fit with Lu's Fe volume parameters in detached XML copies. It found no need
-to refit the ambient-pressure Gibbs energy.
+**Molar volume is not included in the installed unary Fe fit.**
+`LC-steels-thermo.xml` has no Fe `V0`, `VA`, `VC` or `VK` records,
+and no volume-derived pressure correction was part of the fit.
+The [detached molar-volume comparison](molar-volume-review.md) used Lu's
+volume parameters only in review copies and found no need to refit the
+ambient-pressure Gibbs energy.
 
 ## Historical Fe installation evidence
 
