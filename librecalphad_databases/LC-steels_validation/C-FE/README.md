@@ -40,6 +40,39 @@ if using the pairs in the objective.
 
 ## Current focus: condensed phases
 
+### Working seed for Fe-rich high-temperature phase diagrams
+
+Resume detached peritectic and δ-boundary work from the
+[`joint-013` full-weight `VBBH` + `VBBS` export](joint-013-lobo-weights-verified/Fe-C-offset-slope-full.xml)
+(SHA-256 `aa1b5c3aad1fd1baf636628a679ac59343f37c020b270db09f6d7870ef01357c`).
+Use the pinned [`joint-011-pressure` export](joint-011-pressure/Fe-C.xml)
+as the low-temperature ferrite and solvus control, and retain Gustafson
+as the external benchmark. The `joint-014` offset fits are comparison
+runs, not downstream seeds. This selection is for detached assessments.
+
+The two-term `joint-013` fits are closer than the pinned or offset-only
+arms to all four Buckley peritectic coordinates and improve the δ solidus
+and liquidus. The peritectic spans 1770.05–1770.15 K across the four Lobo
+weights, versus 1767.15 K evaluated. Use the full-weight arm to preserve
+the existing activity weight: the zero-weight arm gains only 0.10 K and
+less than 0.008 at.% C in any of the three peritectic compositions.
+The selected arm predicts 1770.15 K and 0.329/0.717/2.156 at.% C in
+δ/γ/liquid, compared with the pinned 1752.24 K and 0.882/1.169/3.392
+at.% C. The [joint-013 report](joint-013-lobo-weights-verified/report.html)
+gives the equations and matched phase diagrams.
+
+The phase-diagram preference is specific to the high-temperature region.
+The pinned export has the lower recorded score across the 166 reported
+phase-boundary terms (185.38 versus 238.52 with the selected arm).
+The selected arm also raises Hasebe graphite-solvus relative RMSE from
+4.2% to 10.5% and the ferrite-side α/γ endpoint error from 1.9% to 16.1%.
+When evaluated without refitting, the selected export lowers the Smith
+619 °C RMSE from 1.93 to 1.41 wt ppm C, but raises the conditional
+Darken–Ryba 700 °C mass-gain RMSE from 11.62 to 16.24 ppm. Keep those
+checks alongside the high-temperature targets. Only the two affine
+BCC insertion coefficients differ from the pinned XML; native
+fixed-composition \(C_p\) is unchanged.
+
 ### Atmospheric energy refit
 
 Use `fit_atmospheric.py` to compare `VBBS` free with `VBBS` and `VFCS`
@@ -73,7 +106,7 @@ from 1752.24 to 1763.56 K and moves all three compositions toward
 Buckley's evaluated tie. Releasing `VFCS` as well gives 1764.16 K with
 slightly worse solvus holdouts. The Hasebe BCC–graphite tangent RMSE
 rises from 335 to 893 J/mol atoms in both fits. Retain the pinned
-baseline for downstream work; use the BCC-only arm to measure
+baseline as the ferrite control; use the BCC-only arm to measure
 peritectic sensitivity. No independent liquid-boundary holdout or
 independent α-activity series was verified for this run.
 
@@ -99,7 +132,8 @@ gas-imposed saturation estimates and Smith’s 619 °C graphite estimate
 are comparisons throughout. The three Swartz δ treatment terms keep
 their original weights.
 
-Retain the pinned baseline and the existing activity weight. Hasebe’s
+The pinned baseline gives the best ferrite solvi, and the Lobo sweep
+does not justify changing the activity weight. Hasebe’s
 four graphite-solvus points have 4.2% relative RMSE in the pinned
 export, 5.3–5.8% with `VBBH` free and 10.5–10.6% with both coefficients
 free. Halving the activity weight changes individual graphite-solvus
@@ -146,9 +180,10 @@ use the inherited rows, unchanged Lobo activity weights and three Swartz
 δ treatment terms, with Smith held out or entered as one source term.
 Darken–Ryba has zero objective weight in both fits.
 
-Keep the pinned model. The Smith-fitted offset lowers the grouped Swartz
-δ error but raises the Smith carbon RMSE from 1.93 to 3.18 wt ppm and the
-Darken–Ryba mass-gain RMSE from 11.62 to 13.53 ppm. The peritectic moves
+Neither offset fit supersedes the pinned ferrite control. The Smith-fitted
+offset lowers the grouped Swartz δ error but raises the Smith carbon RMSE
+from 1.93 to 3.18 wt ppm and the Darken–Ryba mass-gain RMSE from 11.62
+to 13.53 ppm. The peritectic moves
 from 1752.24 to 1753.38 K; its δ/γ/liquid carbon compositions move from
 0.882/1.169/3.392 to 0.846/1.140/3.316 at.% C. Gustafson is closer to
 Buckley’s evaluated peritectic, but has larger errors on both new
