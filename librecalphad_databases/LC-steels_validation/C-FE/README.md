@@ -1,5 +1,43 @@
 # Fe–C joint assessment
 
+## Required Gustafson benchmark
+
+Include P. Gustafson, *A thermodynamic evaluation of the Fe–C system*,
+Scand. J. Metall. **14** (1985), 259–267, in every future C–Fe fit review.
+Pass the supplied `cfe_gus.tdb` as an explicit input, separate from the
+fit seed. The supplied file is the NIMS transcription dated 2014-05-20
+(Hashimoto, Abe and Sawada), SHA-256
+`a218b44222fa6539f4443429007a931cc8cc9aa64c7a78a76916dcd3a3e54bad`.
+Record the input filename, verified hash and calculation-engine versions
+in the run provenance. Use the TDB directly and keep its predictions out
+of the objective. Leave completed reports and their input selections intact.
+
+- Compare the reloaded candidate, its parent and Gustafson against the same
+  training and held-out observations with the same units, reference states,
+  residual definitions and weights. Use atom fractions and normalize
+  thermochemical properties to the stated mole basis. Evaluate activities
+  in the observed phase using each database's own pure reference at the
+  specified temperature and pressure.
+- Match phase scopes explicitly. Gustafson calls the LC-steels phases
+  `GRAPHITE_A9` and `CEMENTITE_D011` **`GRAPHITE`** and **`CEMENTITE`**,
+  respectively; `BCC_A2`, `FCC_A1` and `LIQUID` have the same names.
+  For phase-equilibrium fits, include the benchmark on each applicable
+  diagram and Fe-rich detail pane, compare invariant temperatures and all
+  phase compositions, and use the same reported endpoint coverage for
+  solvi and liquid boundaries. Label unmatched phase scopes.
+- Use 101325 Pa for atmospheric diagrams and endpoints. Preserve source
+  pressures in the assessment. The supplied Gustafson TDB lacks molar-volume
+  and compression terms, so its pressure-independent calculation is an
+  atmospheric reference only; report volume and off-reference pressure
+  comparisons as unavailable. Do not count unsupported cases as agreement.
+
+For new activity selections, Smith's three 619 °C gas–assay pairs are
+enabled in `ESPEI-datasets` as
+`C-FE-ACR_C-BCC_A2-Smith1962-619C-fig-6-reduced.json`. Use the unary-graphite
+activity adapter and constrain the sample to `BCC_A2`. Group the three
+pairs as one source and exclude both dependent Smith saturation estimates
+if using the pairs in the objective.
+
 ## Current focus: condensed phases
 
 ### Atmospheric energy refit
