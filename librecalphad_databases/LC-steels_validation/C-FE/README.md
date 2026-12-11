@@ -39,6 +39,64 @@ baseline for downstream work; use the BCC-only arm to measure
 peritectic sensitivity. No independent liquid-boundary holdout or
 independent α-activity series was verified for this run.
 
+### Lobo–Geiger activity weight sensitivity
+
+From the repository root, use the same pinned `joint-011-pressure` seed
+and a fresh output path:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+PYTHONPATH="$PWD" MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python "$fe/fit_lobo_weights.py" \
+  --seed "$fe/joint-011-pressure" --datasets ../ESPEI-datasets \
+  --output "$fe/joint-013-lobo-weights-verified" --workers 6
+```
+
+The [local report](joint-013-lobo-weights-verified/report.html) compares
+`VBBH` alone and `VBBH` with `VBBS` free. Each release uses 1×, 0.5×,
+0.25× or zero of the original squared-objective contribution from the
+29 Lobo–Geiger ferrite activity rows. Zero holds out the entire activity
+source, and the multipliers are sensitivity settings. The two Lobo
+gas-imposed saturation estimates and Smith’s 619 °C graphite estimate
+are comparisons throughout. The three Swartz δ treatment terms keep
+their original weights.
+
+Retain the pinned baseline and the existing activity weight. Hasebe’s
+four graphite-solvus points have 4.2% relative RMSE in the pinned
+export, 5.3–5.8% with `VBBH` free and 10.5–10.6% with both coefficients
+free. Halving the activity weight changes individual graphite-solvus
+predictions by less than 0.4 wt ppm within either release and increases
+the unweighted Lobo activity RMSE (1.601 to 1.625 kJ/mol C for `VBBH`;
+0.858 to 0.869 kJ/mol C for both coefficients). The two-term release
+moves Smith’s prediction from 36.03 to 36.55–36.64 wt ppm
+(37.5 observed) and reduces the error on Lobo’s saturation points, but
+overshoots Buckley’s evaluated peritectic temperature and undershoots
+all three evaluated carbon compositions:
+
+| Arm | Temperature (K) | δ (at.% C) | γ (at.% C) | Liquid (at.% C) |
+| --- | ---: | ---: | ---: | ---: |
+| Pinned | 1752.24 | 0.882 | 1.169 | 3.392 |
+| `VBBH`, 1× | 1753.47 | 0.844 | 1.138 | 3.310 |
+| `VBBH` + `VBBS`, 1× | 1770.15 | 0.329 | 0.717 | 2.156 |
+| `VBBH` + `VBBS`, 0.5× | 1770.10 | 0.330 | 0.718 | 2.159 |
+| Buckley, evaluated | 1767.15 | 0.500 | 0.750 | 2.470 |
+
+With both coefficients free, most of the matched-score improvement
+comes from the three Swartz δ treatments. Over the four weights,
+Hasebe’s ferrite–cementite relative RMSE rises from 10.0% to
+11.1–11.2%, and the ferrite side of the α/γ ties goes from 1.9% to
+15.8–16.1%. The mapped graphite eutectoid shifts by less than 0.2 K.
+The pair-restricted δ solidus and liquidus improve, the γ–liquid
+endpoints are unchanged, and the 40 solvus holdouts stay near 0.2295
+mol%-points RMSE. The liquid endpoints remain same-source or training
+checks. One mapped trace just above the Fe-rich melting tip suggests a
+δ branch. Direct equilibrium probes in that region returned only
+liquid for every arm, so the trace is not evidence of a new phase field.
+
+Prioritize an independent graphite- or gas-buffered comparison near
+682–702 °C before changing the Lobo weight, and an independent δ tie
+series before making another release of the shared BCC slope.
+
 ### Earlier condensed comparisons
 
 - The detached `joint-007-delta` trial adds 11 δ liquidus and four δ solidus endpoints from [Buckley–Hume-Rothery (1960), Table I](https://archive.org/details/sim_iron-and-steel-institute-journal_1960-12_196_4/page/405/mode/1up) to the condensed MQM fit. It preserves unknown conjugate endpoints and the inherited source weights and holdouts. The deterministic refit slightly improves both branches and raises the peritectic by 0.44 K; the highest retained ESPEI draw worsens both branches and lowers it by 3.50 K. Retain the parent MQM for comparison while pursuing independent δ evidence. The local report records the phase diagrams, residuals and replay.

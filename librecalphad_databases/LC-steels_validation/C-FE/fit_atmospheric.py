@@ -132,7 +132,8 @@ def verify_properties(seed, database, shifts):
         # At a fixed bulk composition the liquid is frozen here at pure Fe;
         # binary liquid is checked separately through its relaxed G and μ.
         slope = x * shifts.get(name, 0.)
-        expected = {"GM": slope*(t-pivot), "HM": -slope*pivot*np.ones_like(t),
+        offset = x * shifts.get("VBBH", 0.) if phase == SOLIDS[0] else 0.
+        expected = {"GM": offset+slope*(t-pivot), "HM": (offset-slope*pivot)*np.ones_like(t),
                     "SM": -slope*np.ones_like(t), "CPM": np.zeros_like(t)}
         for prop, change in expected.items():
             before, after = [calculate(db, comps, phase, T=t, P=[P_REF, 1e6], output=prop,
@@ -156,7 +157,7 @@ def add_swartz_results(objective, rows, params, database):
     return errors
 
 
-def solve_arms(trial, start, included, activity):
+def solve_arms(trial, start, included, activity, *, arms=ARMS, row_multipliers=None):
     model = trial.objective.model
     refit = trial.refit
     t, x, target = (np.array([r[k] for r in activity]) for k in ("T", "x", "target"))
@@ -171,17 +172,19 @@ def solve_arms(trial, start, included, activity):
         return np.r_[historical[included], [np.mean(raw[group])/scale for group in groups]]
 
     vectors, results = {}, {}
-    for key, names in ARMS.items():
+    for key, names in arms.items():
         indices = [list(np.array(refit.NAMES)[refit.FREE]).index(name) for name in names]
         if not names:
             vectors[key] = start
             results[key] = {"status": "not_optimized"}
             continue
 
+        multiplier = 1. if row_multipliers is None else row_multipliers[key]
+
         def active_residuals(active):
             full = start.copy()
             full[indices] = active
-            return residuals(full)
+            return residuals(full) * multiplier
 
         problem = SimpleNamespace(residuals=active_residuals)
         jac = lambda active: refit.finite_difference(problem, active)
@@ -199,15 +202,16 @@ def solve_arms(trial, start, included, activity):
     for key, free in vectors.items():
         residual = residuals(free)
         results[key].update(Q=float(residual @ residual), Q_parent=float(residual[:-3] @ residual[:-3]),
-                            Q_delta=float(residual[-3:] @ residual[-3:]), delta_terms=residual[-3:].tolist(),
-                            coefficients=refit.coefficients(trial.full(free)))
+                             Q_delta=float(residual[-3:] @ residual[-3:]), delta_terms=residual[-3:].tolist(),
+                             coefficients=refit.coefficients(trial.full(free)))
+        if row_multipliers is not None:
+            weighted = residual * row_multipliers[key]
+            results[key]["Q_optimized"] = float(weighted @ weighted)
         print(key, results[key]["Q"], results[key]["Q_delta"], flush=True)
     return vectors, results
 
 
-def run(seed, datasets, output):
-    from report_atmospheric import review_fit
-
+def stage_trial(seed, datasets, output, scripts):
     if digest(seed / "manifest.json") != SEED_HASH:
         raise ValueError("Expected the pinned joint-011-pressure manifest")
     if output.is_relative_to(seed) or output.is_relative_to(datasets):
@@ -220,10 +224,12 @@ def run(seed, datasets, output):
     snapshot(seed, saved)
     assert digest(saved / "manifest.json") == SEED_HASH
     for name in ("fit_atmospheric.py", "report_atmospheric.py", "fit_pressure.py",
-                 "review_bcc_curvature.py", "review_fe_baseline.py"):
+                 "review_bcc_curvature.py", "review_fe_baseline.py", *scripts):
         copyfile(Path(__file__).with_name(name), inputs / name)
-    additions = inputs / "ESPEI-datasets"
-    groups, solvus = swartz_sources(datasets, additions)
+    return saved, marker
+
+
+def prepare_trial(saved):
     parent = saved / "inputs/joint-009-fe-baseline"
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(parent / ARCHIVE))
@@ -256,6 +262,18 @@ def run(seed, datasets, output):
     )
     assert Counter(r["source"] for r, keep in zip(descriptors, included, strict=True)
                    if keep and float(r["P"]) != P_REF) == {"FCC Scheil 1961": 46, "Liquid Ueda Fe activity": 21}
+    return trial, start, baseline, terms, descriptors, included, assess, review
+
+
+def run(seed, datasets, output):
+    from report_atmospheric import render_report, review_fit
+
+    saved, marker = stage_trial(seed, datasets, output, ())
+    additions = saved.parent / "ESPEI-datasets"
+    groups, solvus = swartz_sources(datasets, additions)
+    trial, start, baseline, terms, descriptors, included, assess, review = prepare_trial(saved)
+    parent = saved / "inputs/joint-009-fe-baseline"
+    xml = saved / "Fe-C.xml"
     activity = swartz_activity(baseline, groups, additions)
     vectors, results = solve_arms(trial, start, included, activity)
     write_json(output / "optimization.json", {
@@ -275,8 +293,13 @@ def run(seed, datasets, output):
         databases[key] = db = export_slopes(xml, output / f"Fe-C-{key}.xml", changes)
         shifts = {n: val - float(baseline.symbols[n]) for n, val in changes.items()}
         write_csv(output / f"properties-{key}.csv", verify_properties(baseline, db, shifts))
-    review_fit(output, saved, parent, trial, databases, vectors, results, terms, descriptors,
-               assess, review, activity, solvus)
+    evidence = review_fit(
+        output, saved, parent, trial, databases, vectors, results, terms, descriptors,
+        assess, review, activity, solvus,
+    )
+    write_json(output / "review.json", evidence)
+    render_report(output, saved, results, evidence["source_scores"], evidence["endpoint_checks"],
+                  evidence["peritectic_comparisons"])
     write_json(output / "manifest.json", {
         "completion_status": "complete", "installed": False, "pressure_Pa": P_REF,
         "parent_manifest_sha256": SEED_HASH, "dataset_revision": SWARTZ_REVISION,

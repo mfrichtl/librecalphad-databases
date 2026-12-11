@@ -8,7 +8,7 @@ from pycalphad import Workspace, variables as v
 
 from fit_atmospheric import ARMS, LABELS, add_swartz_results, bind_pressure
 from fit_pressure import CEMENTITE, COMPONENTS, P_REF, verify_cementite_residual
-from review_bcc_curvature import map_curves, write_csv, write_json
+from review_bcc_curvature import map_curves, write_csv
 from review_fe_baseline import compare_rows
 
 
@@ -34,14 +34,14 @@ def native_activity_check(database, objective, params):
     return {"probes": len(errors), "max_abs_error_J_per_mol_component": max(map(abs, errors))}
 
 
-def source_metrics(rows, *, endpoints=False):
+def source_metrics(rows, keys, *, endpoints=False):
     groups = defaultdict(list)
     for row in rows:
         groups[(row["source"], row["units"], row["role"])].append(row)
     metrics = []
     for (source, units, role), selected in groups.items():
         record = {"source": source, "role": role, "units": units, "n": len(selected)}
-        for key in ARMS:
+        for key in keys:
             errors = [r[f"residual_{key}"] for r in selected if r[f"residual_{key}"] is not None]
             record[f"coverage_{key}"] = len(errors)
             record[f"RMSE_{key}"] = (100 if endpoints else 1)*float(np.sqrt(np.mean(np.square(errors)))) if errors else None
@@ -52,7 +52,8 @@ def source_metrics(rows, *, endpoints=False):
 
 
 def review_fit(output, saved, parent, trial, databases, vectors, results, terms, descriptors,
-               assess, review, activity, solvus):
+               assess, review, activity, solvus, *, labels=LABELS, styles=None, mapped=None,
+               additional_markers=()):
     import json
     from pycalphad import Database
     from fit_delta import documents, restricted_ties
@@ -66,8 +67,9 @@ def review_fit(output, saved, parent, trial, databases, vectors, results, terms,
     ambient = Database(parent / "Fe-C.xml")
     assess.write_rows = review_delta.write_rows = lambda name, rows: write_csv(output / name, rows)
     assess.save_figure = lambda fig, name: save_figure(output, fig, name)
-    review_delta.KEYS, review_delta.LABELS = tuple(ARMS), LABELS
-    review_delta.STYLES = {"baseline": ":", "bcc": "--", "bcc-fcc": "-"}
+    keys = tuple(databases)
+    review_delta.KEYS, review_delta.LABELS = keys, labels
+    review_delta.STYLES = styles or {"baseline": ":", "bcc": "--", "bcc-fcc": "-"}
     comparisons, arrests = review_delta.comparisons(refit, documents())
     zpf = csv_rows(refit.PARENT / "zpf.csv")
     gamma = csv_rows(parent / "gamma-checks.csv")
@@ -119,7 +121,9 @@ def review_fit(output, saved, parent, trial, databases, vectors, results, terms,
         for row in gamma:
             row[f"x_{key}"] = ties[float(row["T"])][row["phase"]]
         for scope, phases in assess.SCOPES.items():
-            maps[scope][key], result = map_curves(refit, db, phases)
+            curves, result = (map_curves(refit, db, phases) if mapped is None
+                              else mapped[key, scope].result())
+            maps[scope][key] = curves
             results[key].setdefault("maps", {})[scope] = result
         invariants = review.identify_invariants({s: data["invariants"] for s, data in results[key]["maps"].items()})
         results[key]["invariants"] = invariants
@@ -161,13 +165,13 @@ def review_fit(output, saved, parent, trial, databases, vectors, results, terms,
                               "T_K": row["T"], "phase": row["phase"], "x_observed": obs,
                               "source_row": row["row"], **{
                                   f"residual_{k}": None if row[f"x_{k}"] is None else float(row[f"x_{k}"])-obs
-                                  for k in ARMS}})
+                                   for k in keys}})
     activity_comparisons = []
     for row in swartz:
-        activity_comparisons.append(row | {f"scaled_{key}": None for key in ARMS})
-    scores = source_metrics(objective + activity_comparisons)
-    checks = source_metrics(endpoints, endpoints=True)
-    for key in ARMS:
+        activity_comparisons.append(row | {f"scaled_{key}": None for key in keys})
+    scores = source_metrics(objective + activity_comparisons, keys)
+    checks = source_metrics(endpoints, keys, endpoints=True)
+    for key in keys:
         errors = [r[f"residual_{key}"] for r in endpoints if r["role"] == "whole-source holdout"]
         available = [e for e in errors if e is not None]
         results[key]["holdout_RMSE_mol_pct"] = float(100*np.sqrt(np.mean(np.square(available))))
@@ -177,10 +181,10 @@ def review_fit(output, saved, parent, trial, databases, vectors, results, terms,
         ("source-metrics", scores), ("endpoint-metrics", checks), ("evaluated-peritectics", comparisons),
     ):
         write_csv(output / f"{name}.csv", rows)
-    write_json(output / "review.json", {"arms": results, "source_scores": scores, "endpoint_checks": checks,
-                                       "peritectic_comparisons": comparisons})
-    plot_evidence(output, assess, review_delta, databases, maps, objective, held, gamma, external, comparisons, arrests, swartz)
-    render_report(output, saved, results, scores, checks, comparisons)
+    plot_evidence(output, assess, review_delta, databases, maps, objective, held, gamma, external,
+                  comparisons, arrests, swartz, additional_markers)
+    return {"arms": results, "source_scores": scores, "endpoint_checks": checks,
+            "peritectic_comparisons": comparisons}
 
 
 def save_figure(output, fig, name):
@@ -190,8 +194,9 @@ def save_figure(output, fig, name):
     plt.close(fig)
 
 
-def plot_evidence(output, assess, review_delta, dbs, maps, objective, held, gamma, external, comparisons, arrests, swartz):
-    markers = []
+def plot_evidence(output, assess, review_delta, dbs, maps, objective, held, gamma, external,
+                  comparisons, arrests, swartz, additional_markers):
+    markers = list(additional_markers)
     for row in objective:
         if row["kind"] == "reported composition endpoint":
             source = row["source"]
@@ -224,7 +229,8 @@ def plot_evidence(output, assess, review_delta, dbs, maps, objective, held, gamm
             for key, style in review_delta.STYLES.items():
                 if len(rows) > 1:
                     ax.plot(x, [r[f"prediction_{key}"] for r in rows], color=color, ls=style)
-                error_ax.scatter([r["T"] for r in rows], [r[f"residual_{key}"] for r in rows], s=14, label=LABELS[key])
+                error_ax.scatter([r["T"] for r in rows], [r[f"residual_{key}"] for r in rows],
+                                 s=14, label=review_delta.LABELS[key])
         ax.set(xlabel="Dissolved carbon [atom ppm]", ylabel="Carbon activity", yscale="log",
                title=f"Swartz {branch} treatments (lines within treatments)")
         if branch == "delta":
@@ -232,8 +238,8 @@ def plot_evidence(output, assess, review_delta, dbs, maps, objective, held, gamm
         error_ax.axhline(0, color=".6", lw=.7)
         error_ax.set(xlabel="Temperature [K]", ylabel="Activity residual [J/mol C]")
         handles, labels = error_ax.get_legend_handles_labels()
-        unique = dict(zip(labels[:3], handles[:3], strict=True))
-        error_ax.legend(unique.values(), unique.keys(), fontsize=8)
+        unique = {label: handle for label, handle in zip(labels, handles, strict=True)}
+        error_ax.legend(unique.values(), unique.keys(), fontsize=7)
     save_figure(output, fig, "swartz-activity")
 
 
