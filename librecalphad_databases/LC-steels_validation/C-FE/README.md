@@ -2,6 +2,45 @@
 
 ## Current focus: condensed phases
 
+### Atmospheric energy refit
+
+Use `fit_atmospheric.py` to compare `VBBS` free with `VBBS` and `VFCS`
+free, starting from the pinned `joint-011-pressure` export. Both arms
+preserve the Fe and graphite references, cementite heat capacity, liquid
+exchange and volume terms. The two solid carbon insertion slopes are
+affine in temperature and leave fixed-composition heat capacity unchanged.
+The new Swartz δ activity block scores three treatments; the 89 α
+specimens and two external-buffer solvus points are comparisons because
+of shared calibration or paper-level evidence. The existing 40 solvus
+holdouts and 12 Buckley same-source γ checks retain zero weight. The
+archived Scheil and Ueda activity records retain their recorded pressures;
+phase diagrams and composition endpoint solves use 101325 Pa.
+
+From the repository root, using the recorded pycalphad environment:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+PYTHONPATH="$PWD" MPLBACKEND=Agg python "$fe/fit_atmospheric.py" \
+  --seed "$fe/joint-011-pressure" --datasets ../ESPEI-datasets \
+  --output "$fe/joint-012-atmospheric"
+```
+
+Use a fresh output path for each run. The [local report](joint-012-atmospheric-review/report.html)
+compares the reloaded XML exports, the peritectic and competing observables.
+See [joint phase fitting](../../../docs/joint-phase-fitting.md) for
+the shared workflow and interpretation of holdouts.
+
+In `joint-012-atmospheric`, freeing just `VBBS` raises the peritectic
+from 1752.24 to 1763.56 K and moves all three compositions toward
+Buckley's evaluated tie. Releasing `VFCS` as well gives 1764.16 K with
+slightly worse solvus holdouts. The Hasebe BCC–graphite tangent RMSE
+rises from 335 to 893 J/mol atoms in both fits. Retain the pinned
+baseline for downstream work; use the BCC-only arm to measure
+peritectic sensitivity. No independent liquid-boundary holdout or
+independent α-activity series was verified for this run.
+
+### Earlier condensed comparisons
+
 - The detached `joint-007-delta` trial adds 11 δ liquidus and four δ solidus endpoints from [Buckley–Hume-Rothery (1960), Table I](https://archive.org/details/sim_iron-and-steel-institute-journal_1960-12_196_4/page/405/mode/1up) to the condensed MQM fit. It preserves unknown conjugate endpoints and the inherited source weights and holdouts. The deterministic refit slightly improves both branches and raises the peritectic by 0.44 K; the highest retained ESPEI draw worsens both branches and lowers it by 3.50 K. Retain the parent MQM for comparison while pursuing independent δ evidence. The local report records the phase diagrams, residuals and replay.
 - The detached `joint-008-bcc-curvature` review replays the retained ESPEI likelihoods from `joint-007-delta`, then refits the same nine coefficients and 603 rows at each fixed BCC curvature. The endmember correction cancels the added insertion slope at infinite dilution for fixed coefficients. The report checks the three condensed scopes and the Fe-rich δ and α regions, with the same 40 whole-source holdouts and 12 same-source γ checks. See `report.html` for the comparison, equations, inputs and replay. From the database repository root, in the recorded scientific environment:
 
