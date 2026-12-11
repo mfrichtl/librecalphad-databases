@@ -171,12 +171,13 @@ def check_bcc_export(trial, database, params):
     return float(np.max(abs(actual-expected)))
 
 
-def map_curves(refit, database, phases):
+def map_curves(refit, database, phases, *, phase_labels=None):
     """Keep numbered composition sets distinct when BCC separates into two branches."""
     from diagrams import COLORS
     from pycalphad import variables as v
     from pycalphad.mapping import TielineStrategy
 
+    phase_labels = phase_labels or {}
     x, t = v.X("C"), v.T
     strategy = TielineStrategy(
         database, ["C", "FE", "VA"], phases,
@@ -190,11 +191,12 @@ def map_curves(refit, database, phases):
             phase, _, number = row.phase.partition("#")
             if number:
                 numbered.add(row.phase)
-            curves.append((row.x, row.y, COLORS[phase]))
+            curves.append((row.x, row.y, COLORS[phase_labels.get(phase, phase)]))
     invariants = []
     for node in strategy.get_invariant_data(x, t):
         temperature = float(node.y[0])
-        phase_x = {phase: float(carbon) for phase, carbon in zip(node.phases, node.x, strict=True)}
+        phase_x = {phase_labels.get(phase, phase): float(carbon)
+                   for phase, carbon in zip(node.phases, node.x, strict=True)}
         assert np.all(np.isfinite(list(phase_x.values())))
         if len(phase_x) != 3 or not np.allclose(node.y, temperature, atol=1e-5, rtol=0):
             continue

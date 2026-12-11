@@ -46,14 +46,15 @@ def source_metrics(rows, keys, *, endpoints=False):
             record[f"coverage_{key}"] = len(errors)
             record[f"RMSE_{key}"] = (100 if endpoints else 1)*float(np.sqrt(np.mean(np.square(errors)))) if errors else None
             if not endpoints:
-                record[f"Q_{key}"] = sum(r[f"scaled_{key}"]**2 for r in selected if r["role"] == "fit")
+                scaled = [r[f"scaled_{key}"] for r in selected if r["role"] == "fit"]
+                record[f"Q_{key}"] = None if None in scaled else sum(value**2 for value in scaled)
         metrics.append(record)
     return metrics
 
 
 def review_fit(output, saved, parent, trial, databases, vectors, results, terms, descriptors,
                assess, review, activity, solvus, *, labels=LABELS, styles=None, mapped=None,
-               additional_markers=()):
+               additional_markers=(), benchmark=None):
     import json
     from pycalphad import Database
     from fit_delta import documents, restricted_ties
@@ -156,6 +157,22 @@ def review_fit(output, saved, parent, trial, databases, vectors, results, terms,
                          "x_obs": obs, "row": i, **{
                              f"x_{key}": compound_root(trial.objective.model, refit.BCC, CEMENTITE, t, params)
                              for key, params in parameters.items()}})
+    if benchmark is not None:
+        from review_ferrite_benchmark import check_peritectic, populate_benchmark
+
+        key = "gustafson"
+        populate_benchmark(benchmark, trial, objective, swartz, held, gamma, external)
+        results[key] = {"status": "not_optimized", "maps": {}}
+        for scope in maps:
+            maps[scope][key], results[key]["maps"][scope] = mapped[key, scope].result()
+        results[key]["invariants"] = review.identify_invariants(
+            {scope: data["invariants"] for scope, data in results[key]["maps"].items()}
+        )
+        results[key]["peritectic_max_mu_spread_J_per_mol_component"] = check_peritectic(
+            benchmark, results[key]["invariants"]["peritectic"]
+        )
+        keys += (key,)
+        review_delta.KEYS = keys
     endpoints = []
     for rows, role in ((held, "whole-source holdout"), (gamma, "same-source check"),
                        (external, "Swartz 1969 comparison")):
@@ -227,7 +244,7 @@ def plot_evidence(output, assess, review_delta, dbs, maps, objective, held, gamm
             points = ax.scatter(x, [r["obs"] for r in rows], s=14, label=group if branch == "delta" else None)
             color, = points.get_facecolors()
             for key, style in review_delta.STYLES.items():
-                if len(rows) > 1:
+                if len(rows) > 1 and all(r.get(f"prediction_{key}") is not None for r in rows):
                     ax.plot(x, [r[f"prediction_{key}"] for r in rows], color=color, ls=style)
                 error_ax.scatter([r["T"] for r in rows], [r[f"residual_{key}"] for r in rows],
                                  s=14, label=review_delta.LABELS[key])

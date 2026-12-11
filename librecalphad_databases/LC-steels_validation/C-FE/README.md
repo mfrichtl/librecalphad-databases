@@ -135,6 +135,37 @@ Prioritize an independent graphite- or gas-buffered comparison near
 682–702 °C before changing the Lobo weight, and an independent δ tie
 series before making another release of the shared BCC slope.
 
+### Smith and Darken–Ryba ferrite comparison
+
+`review_ferrite_sources.py` compares the pinned export and Gustafson on
+Smith’s 619 °C gas–assay series and on the 12 conditional Darken–Ryba
+700 °C mass-gain markers. The detached offset test releases only `VBBH`,
+the common α/δ Gibbs insertion energy at 1050 K. Its constant shift at
+fixed carbon fraction has no heat-capacity contribution. The matched fits
+use the inherited rows, unchanged Lobo activity weights and three Swartz
+δ treatment terms, with Smith held out or entered as one source term.
+Darken–Ryba has zero objective weight in both fits.
+
+Keep the pinned model. The Smith-fitted offset lowers the grouped Swartz
+δ error but raises the Smith carbon RMSE from 1.93 to 3.18 wt ppm and the
+Darken–Ryba mass-gain RMSE from 11.62 to 13.53 ppm. The peritectic moves
+from 1752.24 to 1753.38 K; its δ/γ/liquid carbon compositions move from
+0.882/1.169/3.392 to 0.846/1.140/3.316 at.% C. Gustafson is closer to
+Buckley’s evaluated peritectic, but has larger errors on both new
+ferrite series. The [local report](joint-014-ferrite-sources-final/report.html)
+includes matched phase diagrams, endpoint and activity scores, and
+post-XML checks. The new evidence does not justify freeing `VBBS` or
+reopening heat capacities.
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+PYTHONPATH="$PWD" PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 \
+  MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python "$fe/review_ferrite_sources.py" \
+  --seed "$fe/joint-011-pressure" --datasets ../ESPEI-datasets \
+  --gustafson /path/to/cfe_gus.tdb --output "$fe/joint-014-ferrite-sources-final" --workers 6
+```
+
 ### Earlier condensed comparisons
 
 - The detached `joint-007-delta` trial adds 11 δ liquidus and four δ solidus endpoints from [Buckley–Hume-Rothery (1960), Table I](https://archive.org/details/sim_iron-and-steel-institute-journal_1960-12_196_4/page/405/mode/1up) to the condensed MQM fit. It preserves unknown conjugate endpoints and the inherited source weights and holdouts. The deterministic refit slightly improves both branches and raises the peritectic by 0.44 K; the highest retained ESPEI draw worsens both branches and lowers it by 3.50 K. Retain the parent MQM for comparison while pursuing independent δ evidence. The local report records the phase diagrams, residuals and replay.
