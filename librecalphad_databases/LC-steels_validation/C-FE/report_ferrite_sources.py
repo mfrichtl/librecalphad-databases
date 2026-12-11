@@ -21,11 +21,12 @@ def metrics(activities, solvi, labels):
             rows.append({"source": source, "quantity": "ppm", "model": key, "n": len(data),
                          "bias": float(np.mean(data)), "RMSE": float(np.sqrt(np.mean(np.square(data))))})
     for source, partner, phase in dict.fromkeys((r["source"], r["partner"], r["phase"]) for r in solvi):
+        other_phase = BCC if phase == partner else partner
         for key in labels:
             data = [100*r["relative_error"] for r in solvi
                     if (r["source"], r["partner"], r["phase"], r["model"]) == (source, partner, phase, key)
                     and r["relative_error"] is not None]
-            rows.append({"source": source, "quantity": f"{phase} with {partner} [% relative]", "model": key,
+            rows.append({"source": source, "quantity": f"{phase} with {other_phase} [% relative]", "model": key,
                          "n": len(data), "bias": float(np.mean(data)) if data else None,
                          "RMSE": float(np.sqrt(np.mean(np.square(data)))) if data else None})
     return rows

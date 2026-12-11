@@ -73,6 +73,27 @@ checks alongside the high-temperature targets. Only the two affine
 BCC insertion coefficients differ from the pinned XML; native
 fixed-composition \(C_p\) is unchanged.
 
+### Fixed joint-013 versus Gustafson diagrams
+
+The [local benchmark report](joint-013-gustafson-benchmark/report.html) overlays
+the selected export, the joint-011 control and Gustafson in the three common
+condensed phase scopes at 101325 Pa. Each diagram includes peritectic/δ and
+dilute α panes. The bundle includes matched invariants, endpoint and holdout
+checks, and companion ferrite activity plots. The inputs are reloaded and
+evaluated at fixed coefficients.
+
+To regenerate, use a fresh output directory:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+PYTHONPATH="$PWD" MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python "$fe/review_selected_seed.py" \
+  --selected "$fe/joint-013-lobo-weights-verified" \
+  --control "$fe/joint-011-pressure" --datasets ../ESPEI-datasets \
+  --gustafson /path/to/cfe_gus.tdb \
+  --output "$fe/joint-013-gustafson-benchmark" --workers 6
+```
+
 ### Atmospheric energy refit
 
 Use `fit_atmospheric.py` to compare `VBBS` free with `VBBS` and `VFCS`

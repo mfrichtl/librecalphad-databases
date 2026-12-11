@@ -110,7 +110,7 @@ def fit_offsets(trial, start, included, swartz, smith, database):
     return vectors, results
 
 
-def review_new_activity(output, databases, smith, darken):
+def review_new_activity(output, databases, smith, darken, *, labels=LABELS, styles=STYLES):
     from matplotlib import pyplot as plt
 
     rows = []
@@ -145,7 +145,7 @@ def review_new_activity(output, databases, smith, darken):
                 return w/(1-w/1e6) if mass_gain else w
 
             predicted = np.array([prediction(a) for a in act])
-            ax.plot(grid, [prediction(a) for a in grid], STYLES[key], label=LABELS[key])
+            ax.plot(grid, [prediction(a) for a in grid], styles[key], label=labels[key])
             err_ax.scatter(act, predicted-obs, s=14)
             for i, (a, y, yhat) in enumerate(zip(act, obs, predicted, strict=True), 1):
                 rows.append({"source": name, "file": str(DARKEN if mass_gain else SMITH), "row": i, "T_K": t,
