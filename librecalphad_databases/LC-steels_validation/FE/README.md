@@ -288,8 +288,10 @@ round-trip differed by at most \(4.8\times10^{-7}\) J/mol in G/H and
 \(2\times10^{-13}\) J/(mol·K) in S/Cp on the tested temperature and site
 fraction grid. Separate minimization reproduced the condensed transitions
 and vacancy fractions. The detached C–Fe MQM zero-curvature assessment
-(`C-FE/joint-008-bcc-curvature/Fe-C-zero.xml`) retains its prior unary
-baseline for a matched comparison with frozen binary coefficients.
+retains its prior unary baseline for a matched comparison with frozen
+binary coefficients. Its `Fe-C-zero.xml` is in the `joint-008-bcc-curvature`
+input bundle nested under the pressure control in the
+[C–Fe archive](../C-FE/README.md#retained-evidence-and-replay).
 
 ### Installed Fe molar volume
 

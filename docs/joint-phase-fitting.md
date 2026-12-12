@@ -195,13 +195,13 @@ constraints are clear.
 
 ## Replay and amend reports
 
-The Fe–C assessment-local drivers and snapshots live in completed run
-bundles below `librecalphad_databases/LC-steels_validation/C-FE/` where those
-local artifacts have been retained. They are run evidence, separate from
-the installed database and this repository's tracked workflows. Use a
-fresh directory and copy only the replay inputs listed in the run's
-`README.md`. Activate the recorded environment, including the pinned
-pycalphad revision and, for `joint-002-mcmc`, the matching emcee version.
+The [Fe–C archive](../librecalphad_databases/LC-steels_validation/C-FE/README.md#retained-evidence-and-replay)
+contains the selected installation evidence and pinned replay inputs, separate
+from the live database. The following historical commands apply to the named
+original run snapshots where available. Use a fresh directory and copy only
+the replay inputs listed in the run's `README.md`. Activate the recorded
+environment, including the pinned pycalphad revision and, for
+`joint-002-mcmc`, the matching emcee version.
 
 For `joint-001` (deterministic), from the fresh directory:
 
