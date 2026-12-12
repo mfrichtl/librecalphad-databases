@@ -18,6 +18,18 @@ are included** through the ESPEI loader.
 | 7 evaluated FCC records | Five Stott–West positron/structure records and two Kraftmakher vacancy evaluations. Use for a later vacancy-source crosswalk. They provide neither a bulk \(C_p(T)\) series nor an independently constrained explicit vacancy model. |
 | 6 Lu et al. (2005) FCC volume records | One series of five Cornish–Burke `VM` points replotted by Lu, two handbook expansivity series, two printed expansion series, and one assessed `V0`/expansivity parameter set. All comparison-only; Fig. 3(c)'s ordinate still needs review. No liquid-volume observations are archived here. |
 
+The [Downie–Martin ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/1adfa27c347dae435ac877b8d6ddd6ecd8a78d27/source-data/DownieMartin1980-low-temperature-calorimetry.md)
+brings the inventory to **48 records: one enabled series and 47 disabled
+records**. The [enabled Table 1 series](https://github.com/mfrichtl/ESPEI-datasets/blob/1adfa27c347dae435ac877b8d6ddd6ecd8a78d27/datasets/1-unary/Al/non-equilibrium-thermochemical/FCC_A1/CPM/AL-CPM-FCC_A1-DownieMartin1980-table-1.json)
+contains 68 corrected FCC \(C_p\) points from 7.152 to 294.155 K on IPTS-68,
+in J/(mol Al·K). The cell was sealed under about 4 kPa He; 101325 Pa in
+the record is nominal. Table 2 and the low-temperature regression share
+these measurements. At 298.15 K the paper's table prints \(S^\circ=28.24\)
+and the discussion gives \(28.4\pm0.1\) J/(mol Al·K); both remain disabled.
+The installed ESPEI thermochemical likelihood drops all 68 points below
+its 298.15 K cutoff. Use the validated `CPM` record in the low-temperature
+fit workflow before ESPEI generation.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -26,11 +38,11 @@ spectator `VA` on the second. Later transfer will need explicit ordered
 Al endmember mappings, an agreed SER convention, and a checked SUBG
 pure-endpoint normalization. Fit detached from these interfaces.
 
-## First sources to acquire
+## Primary sources and remaining gaps
 
 | Priority | Source | Use and independence check |
 |---|---|---|
-| 1 — direct FCC \(C_p\) | [Downie–Martin (1980)](https://doi.org/10.1016/0021-9614(80)90176-7), 6–300 K; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), 80–880 K | Complementary adiabatic calorimetry with shared temperature coverage. Recover observations separately from smoothed tables and compare sources over the overlap. |
+| 1 — direct FCC \(C_p\) | Downie–Martin (1980), archived above; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), 80–880 K | Recover the Takahashi observation table and compare the two adiabatic series over their shared temperature coverage. |
 | 1 — solid enthalpy check | [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Use original relative enthalpy for an independent check of the direct \(C_p\) fit, especially near melting. Preserve IPTS-68 and the source's reference temperature. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
 | 1 — liquid and fusion | [McDonald (1967)](https://doi.org/10.1021/je60032a037), 366–1647 K across both phases; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914) | Recover McDonald's drop-enthalpy rows, fusion reduction, and crucible-reaction treatment; check the liquid slope and fusion jump against Schmidt's independent calorimetry. Keep fitted slopes, enthalpies and the fusion jump linked to their parent measurements. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Open Fig. 3 has the authors' pulse-heating markers, distinct from fit lines and literature markers. The liquid \(C_p\) and reported fusion jump come from the same series. Preserve 2.3 bar and the fixed-point pyrometry calibration; do not treat the plateau as an independent melt-temperature observation. |
@@ -42,7 +54,8 @@ workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
 McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
-Globus. Primary table recovery is still open for the first-priority sources.
+Globus. The Takahashi, Ditmars, McDonald and Schmidt primary tables
+still need recovery.
 
 Use [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
 Al-003 liquid), [Desai](https://doi.org/10.1007/BF00503647), and SGTE
