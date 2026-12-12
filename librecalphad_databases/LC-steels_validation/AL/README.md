@@ -131,6 +131,12 @@ adds five disabled elastic records, for **126 records: 13 enabled and
 with an extrapolated 0 K row. The source audit preserves the original
 printing and explains the arithmetic corrections at 40 and 180 K.
 
+The [Kroeger–Swenson source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/487b612ea033997dc2334f7512b119d66064130b/source-data/KroegerSwenson1977-expansion.md)
+adds three disabled Al expansion records, for **129 records: 13 enabled
+and 116 disabled**, plus three analogous Cu records. Use the Al Table III
+expansivities for the [cold-end dilation input review](fcc-model-selection.md#cold-end-expansivity-and-volume);
+the printed first Al polynomial does not reproduce that table.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;

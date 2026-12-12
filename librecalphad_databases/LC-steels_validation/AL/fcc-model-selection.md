@@ -173,8 +173,8 @@ records without calorimetric input or parameter optimization:
 | 900 | 62.88 | 6.956 |
 | 925 | 62.23 | 7.393 |
 
-The directly supported overlap is **298.15–925 K**, using interpolation
-between bracketing \(B_S\) tabulations for off-grid evaluations. A scoped
+The original Lu and Gerlich–Fisher overlap is **298.15–925 K**, using
+interpolation between bracketing \(B_S\) tabulations for off-grid evaluations. A scoped
 diagnostic can use linear interpolation of the as-printed \(B_S\), with
 no extrapolation. The overlap includes **107 of the 337** existing
 \(C_p\) observations. The other 229 are below the reviewed Lu range,
@@ -187,9 +187,9 @@ An enthalpy comparison requires \(\int_{T_\mathrm{ref}}^T C_p(u,P)\,du\) to
 be supported over the entire interval. The near-ambient McDonald FCC
 comparison is covered from its 298.15 K reference. The Ditmars drops
 begin above 298.15 K but all use 273.15 K as their zero, so the full
-increment remains unsupported by this correction. Keep its original
-reference. Keep both Bigdeli benchmarks and the Ditmars and McDonald increments
-outside the objective.
+increment needs the cold-end extension below. Keep both Bigdeli
+benchmarks and the Ditmars and McDonald increments at their original
+references outside the objective.
 
 ### Low-temperature modulus evidence
 
@@ -203,14 +203,109 @@ at 300 K their reported values are **76.08 GPa** (Kamm–Alers) and
 **75.71 GPa** (Gerlich–Fisher), a **0.37 GPa** difference. Review how to
 join the series before using them as a continuous input.
 
-The supported range of the \(C_p\) correction remains **298.15–925 K**.
-Extending it downward needs compatible low-temperature \(V_m,\alpha_V\);
-reaching the solid-side melting point needs a separately justified
-modulus continuation. Kamm–Alers used Corruccini–Gniewek for its
-sample-length corrections, so that expansion compilation would be a
-shared input. Kroeger–Swenson and Collins–White–Swenson are separate
-dilatometry leads; their ranges, reference lengths and overlap still need
-review. No \(C_p\) optimization or modulus splice was performed here.
+Kamm–Alers used Corruccini–Gniewek for its sample-length corrections,
+so that expansion compilation would be a shared input. Kroeger–Swenson
+provides separate absolute dilatometry.
+
+### Cold-end expansivity and volume
+
+Use the validated [Al Table III \(\alpha_L\) record](https://github.com/mfrichtl/ESPEI-datasets/blob/487b612ea033997dc2334f7512b119d66064130b/datasets/1-unary/Al/volume/AL-ALPHA_LINEAR-FCC_A1-KroegerSwenson1977-table-III.json).
+These are author-smoothed values at 2–320 K. They are quoted at the
+source temperatures under vacuum. Combining them with Lu and the
+ultrasonic tables assumes a common near-ambient path without a pressure
+or temperature-scale adjustment. The [source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/487b612ea033997dc2334f7512b119d66064130b/source-data/KroegerSwenson1977-expansion.md#reproducing-table-iii-from-table-ii)
+documents why the as-printed 2–32 K polynomial is held. Table III length
+ratios share the same expansion and are dependent checks.
+
+Let \(a_{\rm KS}(T)\) be the shape-preserving cubic interpolant (PCHIP)
+of that record, with no extrapolation, and \(a_{\rm Lu}(T)=A'(T)/3\)
+from the Lu atmospheric `VA` exponent \(A\). On the overlap:
+
+| \(T\) (K) | \(a_{\rm KS}\) (\(10^{-6}\,\mathrm{K^{-1}}\)) | \(a_{\rm Lu}\) (\(10^{-6}\,\mathrm{K^{-1}}\)) | KS relative to Lu |
+|---:|---:|---:|---:|
+| 298.15 | 22.9827 | 22.9324 | +0.22% |
+| 300 | 23.0240 | 22.9694 | +0.24% |
+| 310 | 23.2463 | 23.1656 | +0.35% |
+| 320 | 23.4660 | 23.3561 | +0.47% |
+
+For the input sensitivity, use \(w=3x^2-2x^3\) with
+\(x=(T-T_{\rm lo})/(T_{\rm hi}-T_{\rm lo})\) inside each overlap.
+For expansion take \((T_{\rm lo},T_{\rm hi})=(298.15,320)\,\mathrm K\);
+use \(\alpha_V=3[(1-w)a_{\rm KS}+w a_{\rm Lu}]\) inside, \(3a_{\rm KS}\)
+below, and \(3a_{\rm Lu}\) above. This gives a continuous cubic-crystal
+expansivity and matches the component slopes at the overlap endpoints.
+Integrate the **joined** derivative to give
+
+\[
+V_m(T)=V_{\rm Lu}(320\,\mathrm K)\exp\!\left(
+  \int_{320\,\mathrm K}^{T}\alpha_V(u)\,du\right),\qquad T<320\,\mathrm K,
+\]
+
+and use \(V_{\rm Lu}(T)=V_0e^{A(T)}\) above. The declared anchor is
+**10.011147 cm³/mol Al** at 320 K and 101325 Pa, preserving the Lu
+volume above the blend. The result gives **9.995947 cm³/mol** at 298.15 K
+(2.2 ppm below Lu), **9.978948** at 273.15 K, and **9.868912** at 7.152 K.
+Using the 293.15 K normalization and the printed 273.15 K length ratio
+reproduces the 273.15 K volume to about 1.1 ppm as a dependent check. Numerical
+derivatives of \(\ln V_m\) agree with the supplied \(\alpha_V\) at both
+blend endpoints and the temperature probes below.
+
+### Dilation input sensitivity over the selected rows
+
+Interpolate the corrected Kamm–Alers and printed Gerlich–Fisher
+\(B_S\) tables linearly. Join them as \((1-w)B_{S,\rm KA}+w B_{S,\rm GF}\)
+over **293–300 K** using the same \(w\) with these endpoints. This avoids
+a discrete step in the input without recalibrating either series.
+Use only Kamm–Alers below the blend and only Gerlich–Fisher above. Below
+20 K, compare interpolation to the labeled 0 K extrapolated anchor
+against holding the 20 K value. Use neither as new measured evidence.
+
+| \(T\) (K) | Joined \(B_S\) (GPa) | Dilation upper bound \(D_S\) (J/(mol Al·K)) |
+|---:|---:|---:|
+| 7.152 | 79.37285 | \(1.65\times10^{-8}\) |
+| 15 | 79.365 | \(1.10\times10^{-6}\) |
+| 20 | 79.360 | \(7.48\times10^{-6}\) |
+| 60 | 79.310 | 0.0128 |
+| 100 | 79.010 | 0.1039 |
+| 273.15 | 76.523 | 0.9415 |
+| 298.15 | 75.790 | 1.0738 |
+| 925 | 62.230 | 7.3933 |
+
+Holding the 20 K modulus changes \(D_S\) at 7.152 K by about
+\(3\times10^{-12}\,\mathrm{J/(mol\,Al\,K)}\). Kroeger–Swenson report
+specimen/anneal sensitivity below about 15 K. Even a 5% perturbation of
+\(\alpha_V\) changes \(D_S\) by only about 10% at fixed \(V_m,B_S\);
+the correction there is already less than \(1.1\times10^{-6}\)
+\(\mathrm{J/(mol\,Al\,K)}\) in this interpolation. Treat this as scale
+sensitivity, not an uncertainty interval. Collins–White–Swenson is a
+separate comparison for the affected seven \(C_p\) rows; its original
+tables remain unavailable.
+
+For the **925–933.25 K** gap, continuing the last tabulated modulus
+slope gives \(B_S=62.23\,\mathrm{GPa}-(0.026\,\mathrm{GPa/K})(T-925\,\mathrm K)\).
+The 875–925 K
+secant gives \(-0.0264\,\mathrm{GPa/K}\). Both trends yield
+\(D_S\approx7.542\,\mathrm{J/(mol\,Al\,K)}\) at 933.25 K. Holding
+62.23 GPa instead gives **7.569 J/(mol Al·K)**, a difference under
+0.027 J/(mol Al·K). At fixed positive \(C_v\), the change in the actual
+positive-root \(C_p\) is no larger than the change in \(D_S\).
+These short continuations quantify sensitivity to the last Gerlich–Fisher
+slope; they do not bound a distinct softening mechanism close to melting.
+[Tallon–Wolfenden](https://doi.org/10.1016/0022-3697%2879%2990037-4)
+is a discrepant experimental comparison that ends below the gap;
+[Raju et al.](https://doi.org/10.1016/S0038-1098%2801%2900517-8)
+evaluates the high-temperature modulus using thermal properties and is
+therefore a source guide rather than an independent holdout.
+
+The 337 rows in the matched acoustic comparison were checked against
+the validated `CPM` records with source labels and repetitions intact.
+**324** rows lie within the non-extrapolated modulus range (20–925 K).
+That range also covers the entire integration interval for every
+Ditmars and McDonald FCC drop at its original reference. **12** \(C_p\)
+rows below 20 K use the cold anchor treatment; only the solid Schmidt
+row at 933.25 K uses a hot continuation. These inputs allow a detached
+full-range sensitivity for the dilation replacement. No \(C_p\)
+optimization, holdout scoring, or assessed parameter change was made.
 
 ## Vacancy and continuation scope
 
