@@ -116,6 +116,10 @@ adds 16 disabled records, bringing Al to **116 records: 13 enabled and
 1-bar CODATA gas and FCC references, and evaluated JANAF gas properties
 and liquid–gas coexistence.
 
+The [He et al. liquid source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/878113705f0e55581b4af78c9b60359b6f32e68e/source-data/He2021-liquid-aluminum.md)
+adds the disabled pure-Al Table 4 model, for **117 records: 13 enabled
+and 104 disabled**.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -246,9 +250,9 @@ heat capacities (\(\Delta C_p=-C\)). The total liquid \(C_p\) is
 Fit and review the liquid response over the measured stable-liquid
 range, with the FCC–liquid crossing checked separately.
 
-Archive the He et al. model and any adopted coefficients as verified
-comparison or fixed-input records in `ESPEI-datasets` before numerical
-use. With the FCC candidate fixed, compare the published two-state shape
+Use the [archived He et al. Table 4 model](https://github.com/mfrichtl/ESPEI-datasets/blob/878113705f0e55581b4af78c9b60359b6f32e68e/datasets/1-unary/Al/evaluated/AL-GIBBS_MODEL_EINSTEIN_TEMPERATURE-LIQUID-He2021-table-4.json)
+for verified comparison and fixed inputs. With the FCC candidate fixed,
+compare the published two-state shape
 with a trial that releases only \(A\), keeping \(\theta_E,\gamma,B,C\)
 fixed initially. He et al. used \(B=R\), the communal entropy; treat
 that as a model choice, not an independently measured state entropy.
@@ -323,6 +327,63 @@ and flag the liquid extrapolation beyond the calorimetry range; the
 room-temperature Wagman row does not validate boiling or total vapor
 pressure.
 
+## First three-phase Cp review
+
+Use the same explicit selection in the matched control and expanded
+trials: all 337 verified FCC observations (the 68 Downie–Martin, 66
+Giauque–Meads, 189 Takahashi and 14 Schmidt rows), and all 17 Schmidt
+liquid observations. Keep repeated temperatures, both 933.25 K phase
+branches, original source temperatures and nominal source pressures.
+Takahashi's five series share one source lineage; show both per-series
+and combined diagnostics. Use pointwise relative residuals
+\(r_i=(C_{p,\mathrm{model}}-C_{p,\mathrm{obs}})/C_{p,\mathrm{obs}}\)
+without extra source weights, pressure corrections, or synthetic targets.
+Report source imbalance; the relative objective gives small \(C_p\)
+values more absolute leverage.
+
+No parameter is shared by the agreed FCC, liquid, and gas shapes.
+The joint experimental objective is \(\sqrt{\sum_\mathrm{FCC}r_i^2+
+\sum_\mathrm{liquid}r_i^2}\), minimized by fitting the two disjoint
+blocks with `fit_heat_capacity_candidate`. This is a Cp-only review:
+Schmidt liquid \(C_p\) enters the trial that releases \(A\); it is not
+an independent holdout for that trial. Keep \(\theta_E,\gamma,B,C\)
+fixed to He Table 4 (with \(B=R\)); use a positive trial gap and check
+its sensitivity on the measured liquid range. Keep McDonald, Ditmars,
+Leitner, fusion and both Bigdeli descriptions outside the objective.
+Use the nominal 1-bar JANAF gas table only to score the fixed Al I
+partition shape (ASD bound-level inventory as archived, with bracketed
+estimates retained). No independent gas calorimetry is available to
+optimize the gas. Cp cannot determine Gibbs offsets or phase crossings.
+
+The first detached run, `al-joint-cp-001`, retained all 354 experimental
+rows, including 229 FCC rows below 298.15 K. Its control and expanded
+joint relative norms were 2.55886 and 2.52338. All optimization blocks
+converged; the published liquid control and the gas evaluation were
+all-fixed. The local run bundle contains the selected source JSON and
+hashes, the four condensed candidate reports, the fixed gas comparison,
+and the standalone `report.html`.
+
+- **FCC:** Releasing \(q\) reduced \(C_p\) RMSE from 1.192 to
+  1.002 J/(mol·K) overall and from 1.856 to 0.287 J/(mol·K) at and
+  above 600 K. Below 100 K, RMSE remained about 0.98 J/(mol·K).
+  Ditmars and McDonald enthalpy RMSEs fell from 0.253 to 0.045
+  and 0.430 to 0.157 kJ/mol respectively. The high-temperature
+  correction is supported by those increments; review the acoustic
+  baseline before selecting a full-range FCC shape.
+- **Liquid:** Releasing \(A\) gave 10.900 kJ/mol and reduced Schmidt
+  \(C_p\) RMSE from 1.466 to 0.523 J/(mol·K). The McDonald liquid
+  enthalpy slope worsened: RMSE rose from 0.240 to 0.470 kJ/mol
+  within the fitted \(C_p\) range, and from 0.642 to 1.076 kJ/mol
+  over all nine within-liquid differences. Keep the published gap
+  as the reference case for later enthalpy/fusion review.
+- **Gas:** The fixed 114-level evaluation gave 0.229 J/(mol·K) RMSE
+  against 65 positive-temperature JANAF entries from 100 to 6000 K
+  at 1 bar. This is comparison agreement with an evaluation.
+
+These are unapproved shape comparisons. The run does not assign Gibbs
+offsets, compare an FCC-referenced liquid enthalpy after calibration,
+or establish export parity.
+
 ## Fit entry criteria
 
 1. Archive and validate the original selected rows and comparison anchors
@@ -337,12 +398,13 @@ pressure.
    the exact selected shape and review the low-temperature and near-melting
    residuals before selecting a final form. Check export support and repeat
    the Bigdeli comparisons on the reloaded candidate.
-3. Use the [two-state liquid candidate](#liquid-model-selection) over
-   the measured stable-liquid interval. Evaluate McDonald's liquid drops
+3. In the subsequent Gibbs review, use the [two-state liquid candidate](#liquid-model-selection)
+   over the measured stable-liquid interval. Evaluate McDonald's liquid drops
    as \(H_\mathrm{liq}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Use
    within-liquid differences as a slope diagnostic, without counting
-   the same drops twice. Use Schmidt \(C_p\) for comparison and keep
-   Leitner as a whole-source holdout. Do not manufacture point `CPM`
+   the same drops twice. Show agreement with Schmidt \(C_p\), identifying
+   which candidate used it for fitting, and keep Leitner as a whole-source
+   holdout. Do not manufacture point `CPM`
    rows by differentiating a published regression. Jointly check the
    separate fusion constraints
    \(G_\mathrm{liq}(T_m)=G_\mathrm{fcc}(T_m)\) and
