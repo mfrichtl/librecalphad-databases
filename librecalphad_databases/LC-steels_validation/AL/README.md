@@ -98,6 +98,17 @@ reuse Table I, with the FCC `DH` increment referenced to 0 K.
 NBS Report 6484 confirms that its evaluation uses Giauque–Meads and
 Kok–Keesom. Wagman's exact input lineage remains unresolved.
 
+The [Ditmars–Plint–Shukla ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/675bcef46e667a08191fdbae1d1d5e95e72ea6ca/source-data/DitmarsPlintShukla1985-aluminum-drop-calorimetry.md)
+brings Al to **100 records: 13 enabled and 87 disabled**. Table II adds
+25 author-retained FCC `DH` increments from 323.564 to 922.89 K on
+IPTS-68, relative to FCC Al at **273.15 K**. Keep the entire retained
+series outside the direct \(C_p\) objective. Three author outliers and
+five reacted-capsule runs are archived separately and excluded from the
+default score; the reacted runs give no fusion or liquid constraint.
+Table AI is a dependent evaluation with a **0 K** enthalpy reference.
+The audit traces the silica and Pt–Rh blanks and documents discrepancies
+in the printed equations. The published net Al drops are retained.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -111,7 +122,7 @@ pure-endpoint normalization. Fit detached from these interfaces.
 | Priority | Source | Use and independence check |
 |---|---|---|
 | 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027), single-crystal calorimetry; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the four source lineages and the original temperature scales. Schmidt reaches the solid-side melting limit. |
-| 1 — solid enthalpy check | McDonald Table III; [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Check the direct \(C_p\) fit against McDonald's FCC increments \(H_\mathrm{FCC}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Recover Ditmars's original enthalpies for a second check, preserving IPTS-68 and the original reference. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
+| 1 — solid enthalpy check | McDonald Table III; Ditmars–Plint–Shukla Table II | Check the direct \(C_p\) fit against two independent whole-source holdouts. Evaluate \(H_\mathrm{FCC}(T,P)-H_\mathrm{FCC}(T_\mathrm{ref},P)\) at each source's reported temperatures, with \(T_\mathrm{ref}=298.15\) K for McDonald and \(273.15\) K for Ditmars. Keep both observations and metrics separate; a same-reference reader needs one selection per zero. |
 | 1 — liquid and fusion | McDonald Table III; Schmidt–Vollmer–Kohlhaas (1970), Tables 1–2 | Check a constant liquid \(C_p\) against McDonald's liquid increments referenced to FCC Al at 298.15 K and compare against Schmidt's reported liquid \(C_p\). Use Schmidt's measured fusion heat as separate evidence. McDonald's extrapolated 933 K gap shares the drops; Schmidt's integrated enthalpies share its \(C_p\) and fusion value. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Check the unobscured Fig. 3 `DH` markers against \(H_\mathrm{LIQUID}(T,P)-H_\mathrm{FCC}(T_\mathrm{room},P)\) at 2.3 bar. Only one unobscured marker is above 1165 K; show that coverage limit when judging curvature. The melting plateau calibrates the pyrometer and does not independently determine \(T_m\). |
 | 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Kok–Keesom (1937)](https://doi.org/10.1016/S0031-8914%2837%2980153-6) | Recover the original low-temperature rows and separate normal and superconducting branches. Trace reuse in evaluated comparisons and distinguish derived coefficients from independent observations. |
@@ -122,7 +133,11 @@ workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
 McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
-Globus. Ditmars's primary enthalpy table still needs recovery.
+Globus; the file has not been recovered. The Marchidan–Ciopec original
+remains unavailable, and Ditmars's Fig. 4 replot does not establish its
+reference. The [Brooks–Stansbury crosswalk](https://github.com/mfrichtl/ESPEI-datasets/blob/675bcef46e667a08191fdbae1d1d5e95e72ea6ca/source-data/BrooksStansbury1974-calorimetry-crosswalk.md)
+identifies the seven Fig. 1 source curves and separates the alumina
+checks; it supplies no additional \(C_p\) observations.
 The apparatus references for Schmidt and McDonald are identified;
 thermometry and calibration details still need verification.
 
