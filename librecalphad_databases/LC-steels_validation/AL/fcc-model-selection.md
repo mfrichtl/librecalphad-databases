@@ -112,6 +112,87 @@ their separate FCC reference temperatures. The analytic enthalpy above
 defines increments only; no absolute \(H/S\) reference or Gibbs export is
 selected in this trial.
 
+## Thermal-expansion correction: supported range
+
+Test thermal dilation as a replacement for \(qT^4\). In this trial the
+weighted acoustic–Einstein lattice term and \(\gamma T\) from the preceding
+equation would approximate \(C_v(T)\) along the near-ambient FCC path,
+with \(q=0\). Thermal dilation is the additional heat capacity of expansion
+at constant pressure. It does not describe intrinsic anharmonicity at
+fixed volume or assign the remaining excess to vacancies. The preceding
+acoustic coefficients came from a \(C_p\) fit; treating them as fixed
+\(C_v\) coefficients would only be a sensitivity check.
+
+Use the [printed Gerlich–Fisher Table 2 \(B_S\) record](https://github.com/mfrichtl/ESPEI-datasets/blob/2df412218920903773c2786b14a66edd62382796/datasets/1-unary/Al/elasticity/AL-BULK_MODULUS_ADIABATIC-FCC_A1-GerlichFisher1969-table-2.json)
+once, together with the [Lu atmospheric `V0`/`VA` pair](https://github.com/mfrichtl/ESPEI-datasets/blob/2df412218920903773c2786b14a66edd62382796/datasets/1-unary/Al/volume/AL-VOLUME_MODEL_V0-FCC_A1-Lu2005-atmospheric-table-1.json)
+and its [volume and expansivity equations](README.md#fcc-molar-volume-and-expansivity).
+The ultrasonic \(B_S\) is adiabatic. Its numeric measurement pressure
+is unreported; combining it with the 101325 Pa Lu assessment assumes
+both describe the same near-ambient solid without a pressure correction.
+The ultrasonic reduction itself includes a Touloukian expansion input;
+overlap with the later expansion compilation used by Lu is unverified.
+Lu's adopted expansivity is for bulk FCC Al, with no vacancy subtraction
+here. The combination assumes a common thermoelastic response; it does
+not establish whether any near-melt relaxations are sampled equivalently
+by ultrasound and calorimetry.
+
+For hydrostatic response at the same state,
+
+\[
+D_S=T V_m B_S\alpha_V^2,\qquad
+C_p-C_v=T V_m B_T\alpha_V^2,\qquad
+\frac{B_T}{B_S}=\frac{C_v}{C_p}.
+\]
+
+Use \(T\) in K, \(V_m\) in \(\mathrm{m^3/mol\,Al}\), the volumetric
+\(\alpha_V=(\partial\ln V_m/\partial T)_P\) in \(\mathrm{K^{-1}}\),
+moduli in Pa, and \(D_S,C_p,C_v\) in \(\mathrm{J/(mol\,Al\,K)}\).
+For a **data-derived diagnostic**, supplying an observed \(C_p\) gives
+\(B_T=B_S C_p/(C_p+D_S)\) and \(C_p-C_v=D_S C_p/(C_p+D_S)\).
+The result shares that calorimetry and cannot be used as an independent
+correction when scoring those same \(C_p\) observations.
+
+For **prediction**, supply a positive modeled \(C_v\) instead. The positive
+root of \(C_p^2-C_vC_p-D_SC_v=0\) gives
+
+\[
+C_p=\frac{C_v}{2}\left(1+\sqrt{1+4D_S/C_v}\right),\qquad
+C_p-C_v=\frac{2D_S}{1+\sqrt{1+4D_S/C_v}},\qquad
+B_T=B_S C_v/C_p.
+\]
+
+The input scale \(D_S\) gives an upper bound on the positive correction.
+At the printed temperatures below, it was evaluated from the two linked
+records without calorimetric input or parameter optimization:
+
+| \(T\) (K) | Printed \(B_S\) (GPa) | \(D_S\) (J/(mol Al·K)) |
+|---:|---:|---:|
+| 300 | 75.71 | 1.078 |
+| 500 | 72.01 | 2.317 |
+| 600 | 69.91 | 3.137 |
+| 900 | 62.88 | 6.956 |
+| 925 | 62.23 | 7.393 |
+
+The directly supported overlap is **298.15–925 K**, using interpolation
+between bracketing \(B_S\) tabulations for off-grid evaluations. A scoped
+diagnostic can use linear interpolation of the as-printed \(B_S\), with
+no extrapolation. The overlap includes **107 of the 337** existing
+\(C_p\) observations. The other 229 are below the reviewed Lu range,
+and the solid Schmidt value at 933.25 K is above Table 2. Extending Lu's
+inverse-temperature term into the cryogenic range would not give a
+physical expansivity. Holding or extrapolating \(B_S\) from the last
+elastic row through melting would likewise be a separate assumption.
+
+An enthalpy comparison requires \(\int_{T_\mathrm{ref}}^T C_p(u,P)\,du\) to
+be supported over the entire interval. The near-ambient McDonald FCC
+comparison is covered from its 298.15 K reference. The Ditmars drops
+begin above 298.15 K but all use 273.15 K as their zero, so the full
+increment remains unsupported by this correction. Keep its original
+reference. Before attempting the matched full-range fit, verify cold-end
+elasticity and expansion and justify any near-melting continuation.
+Keep both Bigdeli benchmarks and the Ditmars and McDonald increments
+outside the objective.
+
 ## Vacancy and continuation scope
 
 Keep explicit vacancies deferred. The selected observations are bulk

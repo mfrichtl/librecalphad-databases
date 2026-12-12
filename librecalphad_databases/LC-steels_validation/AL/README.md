@@ -120,6 +120,11 @@ The [He et al. liquid source audit](https://github.com/mfrichtl/ESPEI-datasets/b
 adds the disabled pure-Al Table 4 model, for **117 records: 13 enabled
 and 104 disabled**.
 
+The [Gerlich–Fisher source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/2df412218920903773c2786b14a66edd62382796/source-data/GerlichFisher1969-aluminum-elasticity.md)
+adds four disabled elastic records, for **121 records: 13 enabled and
+108 disabled**. The 27 Table 2 rows cover 293–925 K. The printed adiabatic
+bulk modulus is a dependent reduction of the same ultrasonic stiffnesses.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -475,8 +480,10 @@ python -m librecalphad_databases.LC-steels_validation.AL.fcc_volume \
 `volume-expansivity.csv` provides \(V_m\) and \(\alpha_V\) on the checked
 grid. `observation-comparisons.csv` retains the source pressures and
 residuals, and the manifest hashes the five input JSONs and outputs.
-The \(T V_m B_T\alpha_V^2\) heat-capacity correction still needs a verified
-isothermal modulus and was not applied here.
+The [thermal-expansion model review](fcc-model-selection.md#thermal-expansion-correction-supported-range)
+uses the Gerlich–Fisher adiabatic modulus and the Lu volume model to
+establish the conversion to \(B_T\) and its overlap, 298.15–925 K.
+The heat-capacity correction has not been fitted.
 
 ## Fit entry criteria
 
