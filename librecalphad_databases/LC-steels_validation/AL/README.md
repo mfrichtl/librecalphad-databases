@@ -40,6 +40,19 @@ adds two disabled FCC comparison records (56 total; six enabled, 50
 disabled). Both contain published Gibbs functions and full supplementary
 coefficients. They add no calorimetric observations.
 
+The [Schmidt–Vollmer–Kohlhaas ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/e04f57e2cd6e3ef0cb5f76d17eac1c3e641bdafe/source-data/Schmidt1970-aluminum-tungsten-calorimetry.md)
+brings the Al inventory to **69 records: eight enabled and 61 disabled**.
+Table 2 adds 14 FCC \(C_p\) values (300–933.25 K) and 17 liquid \(C_p\)
+values (933.25–1300 K). Preserve both Al branches at 933.25 K and both
+liquid entries at 1225 K. The pressure and temperature scale are
+unreported; 101325 Pa is nominal and no temperature conversion was
+applied. The FCC input now totals 271 values from 7.152 to 933.25 K,
+including 164 below 298.15 K; both Bigdeli comparisons cover all 271.
+Table 1's measured fusion heat, \(10{,}700\pm100\) J/mol Al, is archived
+as a disabled reaction record for explicit fusion review. Its heat
+appears again in the Table 2 integrated \(H/S\), which share the measured
+\(C_p\) and use solid Al at 300 K as the reference.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -52,9 +65,9 @@ pure-endpoint normalization. Fit detached from these interfaces.
 
 | Priority | Source | Use and independence check |
 |---|---|---|
-| 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash | Compare the direct observations over their shared temperature coverage, retaining the two source lineages. |
+| 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the three source lineages. Schmidt reaches the solid-side melting limit. |
 | 1 — solid enthalpy check | [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Use original relative enthalpy for an independent check of the direct \(C_p\) fit, especially near melting. Preserve IPTS-68 and the source's reference temperature. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
-| 1 — liquid and fusion | [McDonald (1967)](https://doi.org/10.1021/je60032a037), 366–1647 K across both phases; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914) | Recover McDonald's drop-enthalpy rows, fusion reduction, and crucible-reaction treatment; check the liquid slope and fusion jump against Schmidt's independent calorimetry. Keep fitted slopes, enthalpies and the fusion jump linked to their parent measurements. |
+| 1 — liquid and fusion | [McDonald (1967)](https://doi.org/10.1021/je60032a037), 366–1647 K across both phases; Schmidt–Vollmer–Kohlhaas (1970) | Recover McDonald's drop-enthalpy rows, fusion reduction, and crucible-reaction treatment; check the liquid slope and fusion jump against Schmidt's direct calorimetry. Compare the liquid \(C_p\) values as reported, keeping the anomalies and shared calibration visible. The integrated Schmidt enthalpies cannot serve as an independent holdout for the same \(C_p\) and fusion values. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Open Fig. 3 has the authors' pulse-heating markers, distinct from fit lines and literature markers. The liquid \(C_p\) and reported fusion jump come from the same series. Preserve 2.3 bar and the fixed-point pyrometry calibration; do not treat the plateau as an independent melt-temperature observation. |
 | 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027) | Separate Phillips's normal and superconducting branches. Use Giauque–Meads as a second low-temperature source and note the overlap with JANAF's evaluation. |
 
@@ -65,8 +78,8 @@ McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
 Globus. The Ditmars and McDonald primary tables still need recovery.
-The Schmidt scan is available via the [Edmond archive](https://doi.org/10.17617/3.GRUJYR);
-its tables still need validated transcription.
+Schmidt's apparatus reference is identified, but the full paper is still
+needed to check thermometry, atmosphere and crucible addenda.
 
 Use the [Bigdeli FCC baseline](#required-bigdeli-fcc-benchmark) for new Al
 fits. Retain [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
