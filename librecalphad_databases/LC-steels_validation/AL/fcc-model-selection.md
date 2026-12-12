@@ -65,6 +65,53 @@ or superconducting description. Native `THETA` represents the single
 Einstein oscillator; a different lattice term needs an explicit Gibbs
 export and XML parity check before it can replace that representation.
 
+## Weighted acoustic–Einstein trial
+
+For the detached follow-up, redistribute the lattice weight between an
+acoustic contribution and an effective Einstein oscillator:
+
+\[
+\begin{aligned}
+C_p(T) &= 3R\left[w\frac{T^3}{(T^2+\theta_A^2)^{3/2}}
+                 +(1-w)\frac{x^2e^{-x}}{(1-e^{-x})^2}\right]
+                  +\gamma T+qT^4,\qquad x=\theta_E/T,\\
+H(T)-H(0) &= 3R\left[w\frac{(s-\theta_A)^2}{s}
+                 +(1-w)\frac{\theta_E}{e^x-1}\right]
+                 +\frac{\gamma T^2}{2}+\frac{qT^5}{5},
+                 \qquad s=\sqrt{T^2+\theta_A^2}.
+\end{aligned}
+\]
+
+The measured cold-end rise, which the first Einstein fit underpredicts
+around 20 K, motivates an explicit acoustic term. Long-wavelength acoustic
+phonons give a leading lattice \(T^3\) contribution in a three-dimensional
+solid. The kernel used in the [diamond trial](../C/C-fit-diamond.py) has that
+limit, with coefficient \(3Rw/\theta_A^3\), and tends to one at high
+temperature. It is a smooth crossover approximation rather than an Al phonon
+density of states or a Debye integral. \(\theta_A\) is its crossover scale in K;
+\(w\) is a fitted effective weight, not a count of acoustic or optical branches.
+The Einstein term represents the remaining lattice response at higher
+frequencies, not a separate optical branch of monatomic FCC Al. The weights
+sum to one so the **lattice** contribution tends to \(3R\).
+
+Refit both temperatures, \(w\), and the electronic and near-melting
+coefficients together so the extra cold-end heat capacity does not simply
+add to the previous overprediction around 80 K. Use the same finite-range
+interpretation and units for \(\gamma\) and \(q\) as above. Use \(T\) in K,
+\(H\) in J/mol Al, and hold \(R=8.3145\) J/(mol Al·K) fixed. Exploratory
+bounds are \(10\le\theta_A\le1000\) K, \(100\le\theta_E\le1000\) K,
+\(0\le w\le1\), \(\gamma\ge0\), and \(q\ge0\). These bounds specify the
+numerical search, not independent measurements.
+
+Fit only the same 337 reported FCC observations from 7.152 to 933.25 K.
+Minimize the sum of squared fractional \(C_p\) residuals with equal point
+weights and no synthetic targets; report its square root as the relative
+residual norm. Compare against both unchanged parent shapes, both fixed
+Bigdeli curves at 1 bar, and the Ditmars and McDonald enthalpy increments at
+their separate FCC reference temperatures. The analytic enthalpy above
+defines increments only; no absolute \(H/S\) reference or Gibbs export is
+selected in this trial.
+
 ## Vacancy and continuation scope
 
 Keep explicit vacancies deferred. The selected observations are bulk

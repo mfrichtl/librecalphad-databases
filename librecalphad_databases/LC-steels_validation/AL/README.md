@@ -153,8 +153,8 @@ checks; it supplies no additional \(C_p\) observations.
 The apparatus references for Schmidt and McDonald are identified;
 thermometry and calibration details still need verification.
 
-Use the [FCC Einstein model selection](fcc-model-selection.md) for the
-first shape comparison and the [Bigdeli FCC benchmark](#required-bigdeli-fcc-benchmark)
+Use the [FCC model selection](fcc-model-selection.md) for the Einstein
+and acoustic–Einstein trials and the [Bigdeli FCC benchmark](#required-bigdeli-fcc-benchmark)
 for new Al fits. Retain [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
 Al-003 liquid), [Desai](https://doi.org/10.1007/BF00503647), and SGTE
 ([Dinsdale](https://doi.org/10.1016/0364-5916(91)90030-N)) as evaluated
@@ -383,6 +383,37 @@ and the standalone `report.html`.
 These are unapproved shape comparisons. The run does not assign Gibbs
 offsets, compare an FCC-referenced liquid enthalpy after calibration,
 or establish export parity.
+
+### FCC acoustic follow-up
+
+The local `al-fcc-acoustic-cp-001/report.html` reviews the
+[weighted acoustic–Einstein shape](fcc-model-selection.md#weighted-acousticeinstein-trial).
+The fit reused the exact 337 FCC objective rows, including 229 below
+298.15 K. All five coefficients were fitted together, with no synthetic
+targets, and the FCC relative norm fell from 2.52226 for the expanded
+Einstein parent to 0.53370. The fitted acoustic weight is 0.563,
+with crossover scale 82.25 K and Einstein scale 247.53 K.
+
+| \(C_p\) RMSE (J/(mol Al·K)) | Expanded Einstein | Acoustic–Einstein | Bigdeli Table 2 | Bigdeli Table 1 |
+|---|---:|---:|---:|---:|
+| Below 60 K | 0.268 | 0.068 | 0.558 | 0.602 |
+| 60–100 K | 1.486 | 0.316 | 0.409 | 0.315 |
+| Below 298.15 K | 1.181 | 0.438 | 0.560 | 0.570 |
+| 298.15–600 K | 0.486 | 0.886 | 0.372 | 0.473 |
+| At and above 600 K | 0.287 | 0.793 | 0.393 | 0.521 |
+| All 337 rows | 1.002 | 0.602 | 0.509 | 0.546 |
+
+At 20.08 K, the acoustic trial predicts 0.219 J/(mol Al·K) against
+0.230 measured and 0.093 from the expanded parent. The cold-end gain
+comes with a systematic low bias from 298.15 to 600 K. The independent
+Ditmars and McDonald enthalpy RMSEs rise from 0.045 to 0.360 and
+0.157 to 0.462 kJ/mol Al, respectively, using their original FCC
+zeros at 273.15 and 298.15 K. Keep the acoustic trial as evidence
+for the low-temperature lattice contribution. The high-temperature
+and enthalpy regressions leave it unselected as a full-range shape.
+The report retains both unchanged parent shapes, the fixed 1-bar
+benchmarks, source hashes, and independent \(C_p\) and enthalpy
+integration checks.
 
 ## Fit entry criteria
 
