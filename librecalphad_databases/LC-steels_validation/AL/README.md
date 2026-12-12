@@ -35,6 +35,11 @@ specimen/calibration lineage. Table 2's 18 smoothed values are disabled;
 Eq. (1) and the Fig. 1 replot share Table 1. Together with Downie–Martin's
 adiabatic series this gives 257 primary FCC observations.
 
+The [Bigdeli et al. (2019) ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/f8b2c3e2c2f81d16d25d116a6c6a8e2ec3d3ba8d/source-data/Bigdeli2019-fcc-aluminum.md)
+adds two disabled FCC comparison records (56 total; six enabled, 50
+disabled). Both contain published Gibbs functions and full supplementary
+coefficients. They add no calorimetric observations.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -59,9 +64,12 @@ workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
 McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
-Globus. The Ditmars, McDonald and Schmidt primary tables still need recovery.
+Globus. The Ditmars and McDonald primary tables still need recovery.
+The Schmidt scan is available via the [Edmond archive](https://doi.org/10.17617/3.GRUJYR);
+its tables still need validated transcription.
 
-Use [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
+Use the [Bigdeli FCC baseline](#required-bigdeli-fcc-benchmark) for new Al
+fits. Retain [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
 Al-003 liquid), [Desai](https://doi.org/10.1007/BF00503647), and SGTE
 ([Dinsdale](https://doi.org/10.1016/0364-5916(91)90030-N)) as evaluated
 comparisons. JANAF's liquid table includes a metastable/glass continuation
@@ -69,6 +77,53 @@ below melting; it does not establish measured undercooled \(C_p\).
 Benchmark the eventual reloaded fit against both SGTE and
 [He et al. (2021)](https://doi.org/10.1016/j.calphad.2021.102250) over
 their stated ranges, with matched Gibbs reference conventions.
+
+## Required Bigdeli FCC benchmark
+
+Compare each new FCC Al candidate with [Bigdeli et al. (2019)](https://doi.org/10.1016/j.calphad.2019.02.008)
+at 100000 Pa, and repeat the comparison on a reloaded export when available.
+Use [Table 2 / `Al_II.TDB`](https://github.com/mfrichtl/ESPEI-datasets/blob/f8b2c3e2c2f81d16d25d116a6c6a8e2ec3d3ba8d/datasets/1-unary/Al/evaluated/AL-GIBBS_MODEL_EINSTEIN_TEMPERATURE-FCC_A1-Bigdeli2019-table-2.json)
+(Fig. 5 curve I) as the primary published baseline: the fit uses a
+vacancy-subtracted description and DFT-based continuation through its
+1200 K breakpoint. Use [Table 1 / `Al_I.TDB`](https://github.com/mfrichtl/ESPEI-datasets/blob/f8b2c3e2c2f81d16d25d116a6c6a8e2ec3d3ba8d/datasets/1-unary/Al/evaluated/AL-GIBBS_MODEL_EINSTEIN_TEMPERATURE-FCC_A1-Bigdeli2019-table-1.json)
+(curve II) as the bulk-calorimetry companion with a 933.47 K breakpoint.
+Neither curve supplies independent experimental evidence or enters the
+objective. Desai informed the published models; use primary observations
+and whole-source holdouts to judge experimental agreement.
+
+From the repository root, evaluate the archived Table 2 model with the
+following command. The CSV is written to stdout; save it with the run
+evidence. Select the Table 1 JSON for the companion curve.
+
+```sh
+python librecalphad_databases/LC-steels_validation/AL/bigdeli_baseline.py \
+  ../ESPEI-datasets/datasets/1-unary/Al/evaluated/AL-GIBBS_MODEL_EINSTEIN_TEMPERATURE-FCC_A1-Bigdeli2019-table-2.json \
+  7.152 100 298.15 874.04 933.47 1199.999 1200 1200.001
+```
+
+- Report both fixed \(G=G_\mathrm{Einstein}+\sum_n c_nT^n+LT+MT\ln(T/1\,\mathrm K)\)
+  equations with their selected coefficients, units, bounds and the
+  run's dataset hashes. The [source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/f8b2c3e2c2f81d16d25d116a6c6a8e2ec3d3ba8d/source-data/Bigdeli2019-fcc-aluminum.md#model-records-and-numerical-conventions)
+  documents the negative Einstein exponent from the text, the preferred
+  full-precision supplementary coefficients, and the branch discrepancies.
+  The evaluator uses \(R=8.3145\) J/(mol·K) with the upper branch taking
+  precedence at an exact knot, and derives \(H,S,C_p\) from each branch.
+- Compare \(C_p\) on the same grid and at selected experimental temperatures,
+  including a low-temperature detail. Preserve the `analytic_extension`
+  flag below 298.15 K: direct loading of the supplied TDBs can lose
+  lower-branch terms there. State coverage and report stable-region
+  deviations separately from superheated FCC (melting to 1200 K) and
+  the continuation above 1200 K. Break lines at source/candidate
+  discontinuities; plot measured observations as unconnected points.
+  Keep both one-sided knot checks where a candidate covers them;
+  leave unavailable candidate ranges unscored.
+- Compare \(H(T)-H(T_\mathrm{ref})\) with the same reference temperature
+  and matched mole-of-Al basis. Identify intervals that cross a source
+  or candidate branch jump. For \(G,H,S\) comparisons at a fixed reference,
+  document any affine conversion and retain raw model outputs.
+  Do not apply supplementary `ELEMENT AL` metadata as offsets.
+  The baseline supplies no liquid or pressure dependence and no
+  independent melt temperature, fusion enthalpy, or molar volume.
 
 ## Fit entry criteria
 
