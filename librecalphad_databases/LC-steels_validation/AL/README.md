@@ -133,9 +133,10 @@ workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
 McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
-Globus; the file has not been recovered. The Marchidan–Ciopec original
-remains unavailable, and Ditmars's Fig. 4 replot does not establish its
-reference. The [Brooks–Stansbury crosswalk](https://github.com/mfrichtl/ESPEI-datasets/blob/675bcef46e667a08191fdbae1d1d5e95e72ea6ca/source-data/BrooksStansbury1974-calorimetry-crosswalk.md)
+Globus; the file has not been recovered. Marchidan–Ciopec is deferred as
+an additional holdout. The first candidate review can use the verified
+McDonald and Ditmars FCC drops with their separate reference temperatures.
+The [Brooks–Stansbury crosswalk](https://github.com/mfrichtl/ESPEI-datasets/blob/675bcef46e667a08191fdbae1d1d5e95e72ea6ca/source-data/BrooksStansbury1974-calorimetry-crosswalk.md)
 identifies the seven Fig. 1 source curves and separates the alumina
 checks; it supplies no additional \(C_p\) observations.
 The apparatus references for Schmidt and McDonald are identified;
