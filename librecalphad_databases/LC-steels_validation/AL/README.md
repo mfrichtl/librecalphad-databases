@@ -110,6 +110,12 @@ Table AI is a dependent evaluation with a **0 K** enthalpy reference.
 The audit traces the silica and Pt–Rh blanks and documents discrepancies
 in the printed equations. The published net Al drops are retained.
 
+The [neutral Al gas source archive](https://github.com/mfrichtl/ESPEI-datasets/blob/710604a3032d1633a612e955acb1a6e1a234471f/source-data/Al-gas-spectroscopy-and-thermochemistry.md)
+adds 16 disabled records, bringing Al to **116 records: 13 enabled and
+103 disabled**. The additions preserve alternative Al I level inputs,
+1-bar CODATA gas and FCC references, and evaluated JANAF gas properties
+and liquid–gas coexistence.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -295,15 +301,18 @@ explicitly when comparing with 1-bar tables.
 
 For a first detached candidate, use ideal monatomic translation
 (\(C_{p,\mathrm{trans}}=5R/2\)) and an electronic partition sum with
-weights \(2J+1\) from verified [NIST Al I levels](https://physics.nist.gov/PhysRefData/Handbook/Tables/aluminumtable5.htm).
+weights \(2J+1\) from one verified Al I inventory. The
+[source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/710604a3032d1633a612e955acb1a6e1a234471f/source-data/Al-gas-spectroscopy-and-thermochemistry.md#spectroscopic-inputs)
+crosswalks the 28 Handbook levels to the 114 bound ASD levels. The
+Brown–Evenson interval is a possible replacement for the second level.
 Include the ground-term fine structure and verify level coverage over
 the selected temperature range. Prefer a modern FCC-to-atom enthalpy
 anchor: [NIST WebBook](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7429905&Mask=1)
 gives CODATA \(330\pm4\) kJ/mol and JANAF \(329.70\) kJ/mol at 298.15 K.
 Keep [JANAF Al-005](https://janaf.nist.gov/tables/Al-005.html) as the
 1-bar thermal comparison; these evaluations are not independent
-replicates. Verify and archive the adopted inputs and comparison
-values before using them in a run.
+replicates. Cite the selected level and thermochemical JSON files in
+the run provenance.
 
 Compare candidate and XML-reloaded \(G/H/S/C_p\) at matched reference
 conditions. If reviewing vapor equilibrium, verify that
