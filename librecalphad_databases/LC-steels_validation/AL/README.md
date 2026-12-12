@@ -432,6 +432,62 @@ The report retains both unchanged parent shapes, the fixed 1-bar
 benchmarks, source hashes, and independent \(C_p\) and enthalpy
 integration checks.
 
+### FCC thermoelastic dilation follow-up
+
+The detached `al-fcc-dilation-cp-001/report.html` reviews the
+[thermoelastic replacement for \(qT^4\)](fcc-model-selection.md#thermal-expansion-correction-supported-range).
+The fit uses modeled \(C_v\) to convert the fixed adiabatic moduli to
+isothermal moduli and refits only \(\theta_A,\theta_E,w,\gamma_e\).
+The same 337 calorimetry rows, including 229 below 298.15 K, give a
+fractional-residual norm of **0.27172**, versus **0.53370** for the
+acoustic parent and **0.38654** for dilation at the parent coefficients.
+The refitted scales are \(\theta_A=84.7155\) K and
+\(\theta_E=238.7032\) K, with \(w=0.62916\) and
+\(\gamma_e=0.00102125\) J/(mol Al·K²).
+
+| \(C_p\) RMSE (J/(mol Al·K)) | Dilation, refit | Dilation, fixed | Acoustic + \(qT^4\) | Einstein + \(qT^4\) | Bigdeli Table 2 | Bigdeli Table 1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Below 60 K | 0.056 | 0.070 | 0.068 | 0.268 | 0.558 | 0.602 |
+| 60–100 K | 0.135 | 0.368 | 0.316 | 1.486 | 0.409 | 0.315 |
+| 298.15–600 K | 0.263 | 0.396 | 0.886 | 0.486 | 0.372 | 0.473 |
+| At and above 600 K | 0.422 | 0.412 | 0.793 | 0.287 | 0.393 | 0.521 |
+| All 337 rows | 0.228 | 0.284 | 0.602 | 1.002 | 0.509 | 0.546 |
+
+The refit improves on the acoustic parent at low and high temperatures
+but remains worse than the expanded Einstein parent at and above 600 K.
+At 933.25 K it predicts 31.749 J/(mol Al·K), 1.651 below Schmidt.
+Holding the 925 K modulus flat raises this prediction by only
+0.0177 J/(mol Al·K). The flat cold alternative changes \(C_p\) by
+less than \(10^{-10}\) J/(mol Al·K) at the selected observations.
+Only the Schmidt endpoint is above the tabulated modulus range.
+
+The independent Ditmars and McDonald FCC enthalpy errors fall from
+0.360 and 0.462 kJ/mol Al for the acoustic parent to 0.070 and 0.185
+for the refit, using the original FCC zeros at 273.15 and 298.15 K.
+The all-fixed dilation case gives lower errors, 0.026 and 0.140 kJ/mol Al,
+while the expanded Einstein parent gives 0.045 and 0.157 kJ/mol Al.
+These holdouts and both Bigdeli curves are outside the Cp objective.
+The \(C_p\) gain and solid enthalpy recovery are partial at the hot
+end; the refit is a shape candidate for review. It has no calibrated
+Gibbs reference or database export.
+
+Replay from the repository root using the two complete parent bundles
+and a new output directory:
+
+```sh
+al=librecalphad_databases/LC-steels_validation/AL
+PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/fit_fcc_dilation.py" \
+  --datasets ../ESPEI-datasets \
+  --acoustic-parent "$al/al-fcc-acoustic-cp-001" \
+  --joint-parent "$al/al-joint-cp-001" \
+  --output-dir "$al/al-fcc-dilation-cp-replay"
+```
+
+The bundle contains the direct-fit candidate, matched observation and
+plot grids, reconstructed thermoelastic inputs, independent enthalpy
+quadrature checks, unshifted Bigdeli branch probes, and the standalone
+comparison report. The manifest hashes the source snapshots and evidence.
+
 ### FCC molar volume and expansivity
 
 The detached `al-fcc-volume-001/fcc-al-volume.xml` implements the
