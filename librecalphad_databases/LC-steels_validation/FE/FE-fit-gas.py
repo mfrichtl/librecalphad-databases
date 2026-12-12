@@ -402,6 +402,7 @@ def run(args):
     from pycalphad import Database, variables as v
     from scipy.optimize import brentq
     from libreCalphad.fitting import fit_heat_capacity_candidate, save_candidate
+    from librecalphad_databases.db_utils import write_database_xml
     from librecalphad_databases.endmember_implementation import verify_implementation_roundtrip
     from librecalphad_databases.unary_trial import _stage
 
@@ -484,7 +485,7 @@ def run(args):
     generated = Database(stage / "database.xml")
     detached = replace_gas_reference(installed, generated.symbols["GGASFE"])
     path = out / "LC-steels-thermo.xml"
-    detached.to_file(path, fmt="xml")
+    write_database_xml(detached, path)
     reloaded = Database(path)
     structural = verify_implementation_roundtrip(detached, reloaded)
     if reloaded.search(gas_gd()):

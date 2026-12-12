@@ -38,17 +38,8 @@ def test_installed_gas_has_ideal_mixing_and_an_unaffected_carbon_endpoint():
 
 def test_installed_carbon_liquid_uses_he_selleby_reference():
     dbf = load_database("LC-steels-thermo.xml")
-    phase = dbf.phases["LIQUID"]
-    assert phase.sublattices == (1.,)
-    assert {v.Species("C"), v.Species("FE")} <= phase.constituents[0]
-    records = dbf.search(
-        (where("phase_name") == phase.name) & (where("constituent_array") == ((v.Species("C"),),))
-    )
-    assert {record["parameter_type"] for record in records} == {"G", "GD", "THETA"}
-    assert len(records) == 3 and all(record["parameter_order"] == 0 for record in records)
-
-    carbon = v.SiteFraction(phase.name, 0, "C")
-    model = Model(dbf, ["C"], phase.name)
+    components = ["C", "VA"]
+    properties = ("GM", "HM", "SM", "CPM")
     r = float(v.R)
     for t in (1., 298.15, 1809., 4774., 6000., 9999.999):
         # Table 4, differentiating the single Einstein mode and the
@@ -71,8 +62,8 @@ def test_installed_carbon_liquid_uses_he_selleby_reference():
             (thermal_h - thermal_g + two_h - two_g)/t + 0.000837*t,
             3*r*x*x*q/d**2 + 0.000837*t - 1.93765*f + f*(1-f)*gap_h**2/(r*t*t),
         )
-        state = {carbon: 1., v.T: t, v.P: 101325.}
-        actual = [float(expr.subs(state)) for expr in (model.GM, model.HM, model.SM, model.CPM)]
+        actual = [calculate(dbf, components, "LIQUID", T=t, P=101325.,
+                            points=[[1.]], output=prop)[prop].item() for prop in properties]
         np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-8)
 
 

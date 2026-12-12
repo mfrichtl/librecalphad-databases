@@ -1,9 +1,9 @@
 {
-  "required_phases": ["BCC_A2", "FCC_A1", "LIQUID"],
+  "required_phases": ["BCC_A2", "FCC_A1", "LIQUID", "CEMENTITE_D011"],
   "states": {
     "gas-c": {"phase": "GAS", "components": ["C"], "sublattices": [{"C": 1}]},
     "gas-fe": {"phase": "GAS", "components": ["FE"], "sublattices": [{"FE": 1}]},
-    "liquid-fe": {"phase": "LIQUID", "components": ["FE"], "sublattices": [{"FE": 1}]},
+    "liquid-fe": {"phase": "LIQUID", "components": ["FE", "VA"], "sublattices": [{"FEFEVAVA": 1}]},
     "bcc-fe-occupied": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 1, "VA": 0}, {"VA": 1}]},
     "fcc-fe-occupied": {"phase": "FCC_A1", "components": ["FE", "VA"], "sublattices": [{"FE": 1, "VA": 0}, {"VA": 1}]},
     "bcc-fe-a3": {"phase": "BCC_A2", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999998930006588, "VA": 1.0699934115191092e-7}, {"VA": 1}]},
@@ -15,7 +15,10 @@
     "fcc-fe-1350": {"phase": "FCC_A1", "components": ["FE", "VA"], "sublattices": [{"FE": 0.9999920142778149, "VA": 7.985722185053848e-6}, {"VA": 1}]},
     "graphite": {"phase": "GRAPHITE_A9", "components": ["C"], "sublattices": [{"C": 1}]},
     "diamond": {"phase": "DIAMOND_A4", "components": ["C"], "sublattices": [{"C": 1}]},
-    "liquid-c": {"phase": "LIQUID", "components": ["C"], "sublattices": [{"C": 1}]}
+    "liquid-c": {"phase": "LIQUID", "components": ["C", "VA"], "sublattices": [{"CCVAVA": 1}]},
+    "fcc-ridley-5959": {"phase": "FCC_A1", "components": ["C", "FE", "VA"], "sublattices": [{"FE": 1, "VA": 0}, {"C": 0.055043012487633915, "VA": 0.9449569875123661}]},
+    "liquid-jimbo-1.91wtC": {"phase": "LIQUID", "components": ["C", "FE", "VA"], "sublattices": [{"CCVAVA": 0.0017985350224241678, "CFEVAVA": 0.17714612684004594, "FEFEVAVA": 0.82105533813753}]},
+    "cementite": {"phase": "CEMENTITE_D011", "components": ["C", "FE"], "sublattices": [{"FE": 1}, {"C": 1}]}
   },
   "checks": {
     "carbon gas formation enthalpy": {
@@ -115,8 +118,28 @@
     },
     "Fe liquid molar volume": {
       "source": "ESPEI-datasets: datasets/1-unary/Fe/volume/FE-VOLUME_MODEL_V0-LIQUID-Lu2005-pressure-table-1.json; V0 exp(VA)",
-      "property": "VM", "T": 2000, "P": 101325, "terms": {"liquid-fe": 1},
+      "property": "DGM_DP", "T": 2000, "P": 101325, "terms": {"liquid-fe": 1},
       "expected": 8.109822880952619e-6, "atol": 1e-14
+    },
+    "austenite 5959 molar volume": {
+      "source": "ESPEI-datasets: datasets/2-binary/C-Fe/volume/C-FE-VM-FCC_A1-Ridley1970-fig-1-5959.json",
+      "property": "VM", "T": 1194.15, "P": 101325, "terms": {"fcc-ridley-5959": 1},
+      "expected": 7.116187889879353e-6, "atol": 3e-8
+    },
+    "liquid Fe-1.91 mass percent C molar volume": {
+      "source": "ESPEI-datasets: datasets/2-binary/C-Fe/volume/C-FE-VM-LIQUID-Jimbo1993-table-II-1p91wtpctC.json; site fractions from the relaxed atmospheric SUBG export",
+      "property": "DGM_DP", "T": 1823.15, "P": 101325, "terms": {"liquid-jimbo-1.91wtC": 1},
+      "expected": 7.537679941625711e-6, "atol": 5.5e-8
+    },
+    "cementite low-temperature molar volume": {
+      "source": "ESPEI-datasets: datasets/2-binary/C-Fe/volume/C-FE-VM-CEMENTITE_D011-Wood2004-fig-3a-held-low-temperature.json",
+      "property": "VM", "T": 4.2, "P": 3000, "terms": {"cementite": 1},
+      "expected": 5.81140347177975e-6, "atol": 3e-9
+    },
+    "cementite 600 K molar volume": {
+      "source": "ESPEI-datasets: datasets/2-binary/C-Fe/volume/C-FE-VM-CEMENTITE_D011-Wood2004-fig-3a-step-log-va.json",
+      "property": "VM", "T": 600, "P": 3000, "terms": {"cementite": 1},
+      "expected": 5.874146650823e-6, "atol": 3e-9
     },
     "Fe liquid–gas Gibbs crossing": {
       "source": "ESPEI-datasets: datasets/1-unary/Fe/equilibrium-thermochemical/FE-GM_VAP-LIQUID-GAS-JANAF-Fe003.json",

@@ -34,12 +34,17 @@ entire current database for unknown phases, invalid ordered constituent arrays,
 duplicate parameter identities, undefined symbols, and cyclic definitions.
 An ordinary parameter identity includes phase, ordered sublattices, parameter
 type, order, and diffusing species. References and expression values do not
-make duplicate identities valid. The catalog can also declare phases that must
+make duplicate identities valid. For `MQMX`, preserve the order of the
+constituents within each sublattice and also compare the mixing code,
+exponents, and any additional mixing constituent and exponent.
+The catalog can also declare phases that must
 exist regardless of the affected-state filter.
 
 Scoped validation compares parameter expressions and follows modified symbols
 through aliases in both versions. A comparison runs when any term's state is
 affected, including an unchanged endmember compared to a changed reference.
+Any affected MQMQA parameter selects the whole phase: its catalog states
+describe internal quadruplets, while the records name cations and anions.
 Phase definitions, reference states, or affected order/disorder links trigger
 a full run. The count is **evaluated catalog rows**; zero rows or a passing
 catalog does not establish coverage of every affected composition, phase or
@@ -56,9 +61,19 @@ rows, add suitable comparisons or record the gap with the assessment review.
   `+1` for the target and `−1` for its comparator. The quantities are pycalphad
    molar outputs: J/mol atoms for G and H, J/(mol atoms·K) for S and Cp,
    and m³/mol atoms for V; site
-  ratios come from the database. Use `expected` and an absolute `atol` in the
-  same units, or `above`/`below` for a strict bound. A phase crossing normally
-  needs checks on both sides.
+   ratios come from the database. For MQMQA, specify the model's internal
+   quadruplet fractions in `sublattices`. `DGM_DP` evaluates
+   \((\partial G_M/\partial P)_{T,Y}\) in m³/mol atoms at those fractions;
+   this is explicit and does not substitute for native `VM` or equilibrate
+   the internal sites. Use `expected` and an absolute `atol` in the
+   same units, or `above`/`below` for a strict bound. A phase crossing normally
+   needs checks on both sides.
+- To export a detached database with open upper temperature intervals, use
+  `librecalphad_databases.db_utils.write_database_xml(database, path)`.
+  The installed pycalphad-xml writer cannot convert the symbolic infinity
+  endpoint. The helper retains the open bounds in XML. Reload the export and
+  verify stored records, including the expression-free `MQMZ` coordinations,
+  and check the relevant thermodynamic properties separately.
 - Cite the exact validated `ESPEI-datasets` record for evaluated or experimental
   anchors. Identify derived checks as model predictions and cite the assessment
   or reference convention. Select tolerances and probes from independently

@@ -57,13 +57,16 @@ tar -xOJf "$archive" c-gas-installation/report.html > "$scratch/carbon-gas.html"
 
 ## Installed liquid reference
 
-[`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses the unchanged
+[`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) retains the effective
 [He–Selleby (2022), Table 4](https://doi.org/10.1016/j.calphad.2022.102449)
-model for pure C on the existing one-site `LIQUID` sublattice of ratio 1.
+model for pure C as an `MQMG` endmember in the
+[joint-013 SUBG liquid](../C-FE/README.md#installed-joint-013-and-fec-molar-volumes).
 All quantities are per mole of C. The paper uses 1 bar; the comparison
 uses nominal 101325 Pa with no pressure correction. The published
 +88,884 J/mol C term is retained and no additional enthalpy or entropy
 offset was applied. The Korobenko calorimetry is comparison-only.
+
+### Original one-site liquid installation
 
 The `C-LIQUID` entry in LCRefState (revision `c4dda1b`) generates `GLIQC`,
 containing the published constant and quadratic term. The single Einstein oscillator

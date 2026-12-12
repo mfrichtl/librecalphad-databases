@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 from pycalphad import Database, Model, variables as v
+from symengine import Lambdify
 
 
 def _symbols(expression):
@@ -15,13 +16,21 @@ def _symbols(expression):
 
 
 def _record_key(record):
-    return (
+    rows = record["constituent_array"]
+    mqmx = record["parameter_type"] == "MQMX"
+    key = (
         record["phase_name"],
-        tuple(tuple(sorted(str(species) for species in row)) for row in record["constituent_array"]),
+        tuple(tuple(map(str, row)) if mqmx else tuple(sorted(map(str, row))) for row in rows),
         record["parameter_type"],
         record["parameter_order"],
         str(record.get("diffusing_species") or v.Species(None)),
     )
+    if mqmx:
+        return key + (
+            record["mixing_code"], tuple(record["exponents"]),
+            str(record["additional_mixing_constituent"]), record["additional_mixing_exponent"],
+        )
+    return key
 
 
 def check_integrity(database):
@@ -102,12 +111,19 @@ def _changed_targets(database, baseline):
     by_phase = defaultdict(list)
     for phase, array in affected:
         by_phase[phase].append(array)
+    for phase in by_phase:
+        if "mqmqa" in database.phases[phase].model_hints:
+            # Catalog states use internal quadruplet fractions, while records
+            # name constituents on the database's cation/anion sublattices.
+            by_phase[phase] = None
     return by_phase
 
 
 def _affected_state(state, targets):
     fractions = state["sublattices"]
-    return targets is None or any(
+    if targets is None or targets.get(state["phase"], ()) is None:
+        return True
+    return any(
         len(array) == len(fractions)
         and all("*" in names or set(names) <= allowed.keys()
                 for names, allowed in zip(array, fractions))
@@ -143,7 +159,7 @@ def check_assessments(database, catalog, *, baseline=None):
               for phase in catalog.get("required_phases", []) if phase not in database.phases]
     affected = _changed_targets(database, baseline)
     evaluated = []
-    selected, models, site_conditions = {}, {}, {}
+    selected, models, site_conditions, evaluators = {}, {}, {}, {}
     for label, check in checks.items():
         try:
             terms = check["terms"]
@@ -155,8 +171,8 @@ def check_assessments(database, catalog, *, baseline=None):
             if temperature <= 0 or pressure <= 0:
                 raise ValueError("T and P must be positive")
             prop = check["property"]
-            if prop not in ("GM", "HM", "SM", "CPM", "VM"):
-                raise ValueError("property must be GM, HM, SM, CPM or VM")
+            if prop not in ("GM", "HM", "SM", "CPM", "VM", "DGM_DP"):
+                raise ValueError("property must be GM, HM, SM, CPM, VM or DGM_DP")
             coefficients = {name: _number(coefficient) for name, coefficient in terms.items()}
             if any(coefficient == 0 for coefficient in coefficients.values()):
                 raise ValueError("omit states with a zero coefficient")
@@ -185,10 +201,12 @@ def check_assessments(database, catalog, *, baseline=None):
                 model = models[model_key]
                 if name not in site_conditions:
                     site_conditions[name] = _site_conditions(model, state)
-                expression = getattr(model, prop)
-                value = float(expression.subs({
-                    **site_conditions[name], v.T: temperature, v.P: pressure,
-                }))
+                evaluator_key = (model_key, prop)
+                if evaluator_key not in evaluators:
+                    expression = model.GM.diff(v.P) if prop == "DGM_DP" else getattr(model, prop)
+                    evaluators[evaluator_key] = Lambdify([v.T, v.P, *model.site_fractions], expression)
+                sites = [site_conditions[name][site] for site in model.site_fractions]
+                value = evaluators[evaluator_key]([temperature, pressure, *sites]).item()
                 values.append(_number(value) * coefficient)
             observed = _number(math.fsum(values))
             if criterion == "expected":

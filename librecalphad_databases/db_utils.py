@@ -1,6 +1,7 @@
 from importlib import resources as impresources
 import itertools
 from io import StringIO
+from pathlib import Path
 import numpy as np
 from pycalphad import Database, variables as v
 import symengine as se
@@ -90,6 +91,78 @@ def load_database(files: str | list[str]) -> Database:
                     dbf.write(line)
         dbf = dbf.getvalue()
     return Database(dbf)
+
+
+def write_database_xml(database: Database, path: Path) -> None:
+    """Export a database, preserving the XML reader's open upper T intervals."""
+    from lxml import etree
+    from pycalphad_xml.parser import convert_symbolic_to_nodes, this_dir, to_interval
+
+    from librecalphad_databases.endmember_implementation import _copy_database
+
+    def intervals(expression):
+        if not isinstance(expression, se.Piecewise):
+            return None
+        branches = [(value, condition, to_interval(condition))
+                    for value, condition in zip(expression.args[::2], expression.args[1::2])
+                    if (value, condition) != (se.S.Zero, se.S.true)]
+        if not any(bounds.end == se.oo and condition != se.S.true
+                   for _, condition, bounds in branches):
+            return None
+        nodes = []
+        for value, condition, bounds in branches:
+            if condition == se.S.true:
+                raise ValueError("An open XML interval cannot have an additional unconditional branch.")
+            bounds_xml = {"in": "T"}
+            expected = v.T >= bounds.start
+            if bounds.start != -se.oo:
+                bounds_xml["lower"] = str(float(bounds.start))
+            if bounds.end != se.oo:
+                bounds_xml["upper"] = str(float(bounds.end))
+                expected = se.And(expected, v.T < bounds.end)
+            if condition != expected:
+                raise ValueError(f"Cannot preserve temperature interval in XML: {condition}")
+            node = etree.Element("Interval", attrib=bounds_xml)
+            node.text, = convert_symbolic_to_nodes(value)
+            nodes.append(node)
+        return nodes
+
+    symbols = {name: nodes for name, expression in database.symbols.items()
+               if (nodes := intervals(expression)) is not None}
+    parameters = {index: nodes for index, row in enumerate(database._parameters.all())
+                  if (nodes := intervals(row["parameter"])) is not None}
+    if not symbols and not parameters:
+        database.to_file(path, fmt="xml")
+        return
+
+    # Let pycalphad-xml serialize all metadata and ordinary records. Replace
+    # just the expressions whose upper endpoint its writer cannot convert.
+    serializable = _copy_database(database)
+    replacements = {}
+    names = (f"LC_XML_OPEN_INTERVAL_{i}" for i in itertools.count())
+
+    def placeholder(nodes):
+        name = next(names)
+        replacements[name] = nodes
+        return se.Symbol(name)
+
+    for name, nodes in symbols.items():
+        serializable.symbols[name] = placeholder(nodes)
+    records = serializable._parameters.all()
+    for index, nodes in parameters.items():
+        serializable._parameters.update({"parameter": placeholder(nodes)}, doc_ids=[records[index].doc_id])
+
+    tree = etree.parse(StringIO(serializable.to_string(fmt="xml")))
+    for name, nodes in replacements.items():
+        matches = tree.xpath("(/Database/Expr | /Database/Phase/Parameter)[text()=$name]", name=name)
+        if len(matches) != 1:
+            raise ValueError(f"XML did not preserve the unique interval placeholder {name}")
+        node, = matches
+        node.text = None
+        node.extend(nodes)
+    etree.RelaxNG(etree.parse(this_dir / "database.rng")).assertValid(tree)
+    with Path(path).open("xb") as destination:
+        tree.write(destination, encoding="utf-8", xml_declaration=True, pretty_print=True)
 
 
 def check_endmembers(db, phase, ref="!"):

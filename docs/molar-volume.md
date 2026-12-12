@@ -73,7 +73,16 @@ per mole of atoms is:
 
 For density use \(V_M=M/\rho\) with molar mass \(M\) in
 \(\mathrm{kg/mol}\) on the same basis as `VM`, and \(\rho\) in
-\(\mathrm{kg/m^3}\). For cubic or isotropic linear expansion relative
+\(\mathrm{kg/m^3}\). Use all independent density measurements as
+molar-volume evidence. Archive each measurement with its composition,
+temperature, pressure and reference convention; use its validated `VM`
+conversion once, either for fitting or for comparison. Raw densities,
+published density regressions, and dependent reductions of the same
+measurements do not add weight. Keep volume observations and compression
+observations separate, and document holds for unresolved composition,
+normalization, or pressure support.
+
+For cubic or isotropic linear expansion relative
 to a known length at \(T_r\), use \(V(T)/V(T_r)=(1+\Delta L/L_r)^3\).
 Do not use a single HCP axial expansivity as the polycrystalline
 linear expansivity; from two axes the volume change is proportional

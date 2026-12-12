@@ -72,3 +72,21 @@ def test_assessment_conditions_preserve_compound_order_and_molar_basis():
     state["sublattices"].reverse()
     _, issues = check_assessments(database, catalog)
     assert "GM = 200" in issues[0]
+
+
+def test_mqm_exchange_exponents_distinguish_records_and_trigger_phase_checks():
+    catalog_path = Path(__file__).resolve().parents[1] / "validation/lc-steels.json"
+    catalog = json.loads(catalog_path.read_text())
+    original = load_database("LC-steels-thermo.xml")
+    changed = load_database("LC-steels-thermo.xml")
+    exchange, other = [r for r in changed._parameters.all() if r["parameter_type"] == "MQMX"]
+    assert exchange["exponents"] != other["exponents"]
+    exchange["parameter"] += Symbol("P") * 1e-6
+    changed._parameters.update(dict(exchange), doc_ids=[exchange.doc_id])
+    evaluated, issues = check_assessments(changed, catalog, baseline=original)
+    assert "liquid Fe-1.91 mass percent C molar volume" in evaluated
+    assert any(issue.startswith("liquid Fe-1.91 mass percent C molar volume:") for issue in issues)
+
+    exchange["exponents"] = other["exponents"]
+    changed._parameters.update(dict(exchange), doc_ids=[exchange.doc_id])
+    assert any("duplicate parameter records" in issue for issue in check_integrity(changed))

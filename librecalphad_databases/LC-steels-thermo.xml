@@ -65,6 +65,7 @@
         </Site>
         <Site id="1" ratio="3.0">
           <Constituent refid="VA"/>
+          <Constituent refid="C"/>
         </Site>
       </ConstituentArray>
     </Model>
@@ -73,6 +74,37 @@
     <Parameter type="G">JVBCINT<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/><Constituent refid="VA"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="V0">7.015e-6<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="VA">3.3699e-5*T + 8.248e-9*T**2<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
+    <Parameter type="G">(1.0*GBCCFE) + 3*(GGRAC+VBBH+VBBS*(T-1050))<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
+    <Parameter type="G">JVBCVAC + 3*(GGRAC+VBBH+VBBS*(T-1050))<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="VA"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
+    <Parameter type="G">JVBCINT<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+          <Constituent refid="VA"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
   </Phase>
   <Phase id="FCC_A1">
     <Model type="CEF">
@@ -83,6 +115,7 @@
         </Site>
         <Site id="1" ratio="1.0">
           <Constituent refid="VA"/>
+          <Constituent refid="C"/>
         </Site>
       </ConstituentArray>
     </Model>
@@ -91,6 +124,60 @@
     <Parameter type="G">JVFCINT<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/><Constituent refid="VA"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="V0">6.721e-6<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
     <Parameter type="VA">6.9790e-5*T<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site><Site refid="1"><Constituent refid="VA"/></Site></ConstituentArray></Parameter>
+    <Parameter type="G">(1.0*GFCCFE) + 1*(GGRAC+VFCH+VFCS*(T-1250))<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
+    <Parameter type="L">
+      <Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+          <Constituent refid="VA"/>
+        </Site>
+      </ConstituentArray>
+      <Interval in="T" lower="0.0" upper="10000.0">VFCL</Interval>
+    </Parameter>
+    <Parameter type="G">JVFCVAC + 1*(GGRAC+VFCH+VFCS*(T-1250))<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="VA"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
+    <Parameter type="G">JVFCINT<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+          <Constituent refid="VA"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
+    <Parameter type="V0">1.045406550055127e-05<Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Parameter>
   </Phase>
   <Phase id="GAS">
     <Model type="CEF">
@@ -115,73 +202,116 @@
     <Parameter type="G">1.0*GGRAC<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="C"/></Site></ConstituentArray></Parameter>
   </Phase>
   <Phase id="LIQUID">
-    <Model type="CEF">
+    <Model type="MQMQA" version="SUBG">
       <ConstituentArray>
-        <Site id="0" ratio="1.0">
+        <Site id="0">
           <Constituent refid="C"/>
           <Constituent refid="FE"/>
         </Site>
+        <Site id="1">
+          <Constituent refid="VA"/>
+        </Site>
       </ConstituentArray>
-      <MagneticOrdering type="IHJ" structure_factor="0.25" afm_factor="0.0"/>
+      <ChemicalGroups>
+        <Cations>
+          <Constituent refid="C" groupid="1"/>
+          <Constituent refid="FE" groupid="2"/>
+        </Cations>
+        <Anions>
+          <Constituent refid="VA" groupid="1"/>
+        </Anions>
+      </ChemicalGroups>
     </Model>
-    <Parameter type="BMAGN">
-      <Order>0</Order>
-      <ConstituentArray>
-        <Site refid="0">
-          <Constituent refid="FE"/>
-        </Site>
-      </ConstituentArray>
-      <Interval in="T" lower="0.0" upper="10000.0">1.7</Interval>
-    </Parameter>
-    <Parameter type="GD">
-      <Order>0</Order>
-      <ConstituentArray>
-        <Site refid="0">
-          <Constituent refid="FE"/>
-        </Site>
-      </ConstituentArray>
-      <Interval in="T" lower="0.0" upper="10000.0">-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T)</Interval>
-    </Parameter>
-    <Parameter type="TC">
-      <Order>0</Order>
-      <ConstituentArray>
-        <Site refid="0">
-          <Constituent refid="FE"/>
-        </Site>
-      </ConstituentArray>
-      <Interval in="T" lower="0.0" upper="10000.0">200.0</Interval>
-    </Parameter>
-    <Parameter type="THETA">
-      <Order>0</Order>
-      <ConstituentArray>
-        <Site refid="0">
-          <Constituent refid="FE"/>
-        </Site>
-      </ConstituentArray>
-      <Interval in="T" lower="0.0" upper="10000.0">5.50125821054473</Interval>
-    </Parameter>
-    <Parameter type="G">1.0*GLIQFE<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site></ConstituentArray></Parameter>
-    <Parameter type="V0">6.857e-6<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site></ConstituentArray></Parameter>
-    <Parameter type="VA">7.3272e-5*T + 5.3155e-9*T**2<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="FE"/></Site></ConstituentArray></Parameter>
-    <Parameter type="THETA">
-      <Order>0</Order>
-      <ConstituentArray>
+    <Parameter type="MQMG">1.0*(8.3145*T*((1/2)*(0.120271814300319*(34523.0 - 24.6*T + 1.93765*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(34523.0 - 24.6*T + 1.93765*T*ln(T))**2/T**2)) - ln(exp((1/2)*(0.120271814300319*(34523.0 - 24.6*T + 1.93765*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(34523.0 - 24.6*T + 1.93765*T*ln(T))**2/T**2))) + exp(-0.120271814300319*(34523.0 - 24.6*T + 1.93765*T*ln(T))/T + (1/2)*(0.120271814300319*(34523.0 - 24.6*T + 1.93765*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(34523.0 - 24.6*T + 1.93765*T*ln(T))**2/T**2))))) + 8.3145*(912.000000000003 + 3*T*ln(1 - exp(-608.000000000002/T))) + 1.0*(88884.0 - 0.0004185*T**2.0))<ConstituentArray>
         <Site refid="0">
           <Constituent refid="C"/>
         </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+        </Site>
       </ConstituentArray>
-      <Interval in="T" lower="0.0" upper="10000.0">6.41017488196617</Interval>
+      <Zeta>1</Zeta>
+      <StoichiometricFactors>1 0 1 0 0</StoichiometricFactors>
     </Parameter>
-    <Parameter type="GD">
-      <Order>0</Order>
+    <Parameter type="MQMG">
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+        </Site>
+      </ConstituentArray>
+      <Interval in="T" lower="0" upper="200.00000000000003">((1.0*(8.258391866694*T*(1.0 - 0.548182389731728*(1.90712685*(2.08333333333333e-08*T**3 + 1.44675925925926e-23*T**9 + 5.08626302083334e-38*T**15 + 2.94890017441636e-52*T**21) + 307.507008*T**(-1))) + 8.3145*T*((1/2)*(0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))**2/T**2)) - ln(exp((1/2)*(0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))**2/T**2))) + exp(-0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T + (1/2)*(0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))**2/T**2))))) + 8.3145*(367.500000000001 + 3*T*ln(1 - exp(-245.000000000001/T))) + 1.0*(-2236.84569492984 + 16.4079834828909*T - 0.000111096521516867*T**2.0))) + (-727.3741062036597) - (-0.6482366369785901)*T)+6.857e-06*exp(7.3272e-5*T + 5.3155e-9*T**2)*(P-101325)</Interval>
+      <Interval in="T" lower="200.00000000000003">((1.0*(8.258391866694*T*(-2.61039233205585e-72 - 0.548182389731728*(6.83855628548726e+108*T**(-49) + 1.15494918884034e+77*T**(-35) + 3.3288126984127e+45*T**(-21) + 609523809523809.*T**(-7))) + 8.3145*T*((1/2)*(0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))**2/T**2)) - ln(exp((1/2)*(0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))**2/T**2))) + exp(-0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T + (1/2)*(0.120271814300319*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))/T - sqrt(1 + 0.0144653093150903*(-4929.04725242398 + 128.997233724075*T - 20.0875391409465*T*ln(T))**2/T**2))))) + 8.3145*(367.500000000001 + 3*T*ln(1 - exp(-245.000000000001/T))) + 1.0*(-2236.84569492984 + 16.4079834828909*T - 0.000111096521516867*T**2.0))) + (-727.3741062036597) - (-0.6482366369785901)*T)+6.857e-06*exp(7.3272e-5*T + 5.3155e-9*T**2)*(P-101325)</Interval>
+      <Zeta>1</Zeta>
+      <StoichiometricFactors>1 0 1 0 0</StoichiometricFactors>
+    </Parameter>
+    <Parameter type="MQMZ">
       <ConstituentArray>
         <Site refid="0">
           <Constituent refid="C"/>
+          <Constituent refid="C"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+          <Constituent refid="VA"/>
         </Site>
       </ConstituentArray>
-      <Interval in="T" lower="0.0" upper="10000.0">34523 - 24.6*T + 1.93765*T*ln(T)</Interval>
+      <Coordinations>6.0 6.0 6.0 6.0</Coordinations>
     </Parameter>
-    <Parameter type="G">1.0*GLIQC<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="C"/></Site></ConstituentArray></Parameter>
+    <Parameter type="MQMZ">
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="C"/>
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+          <Constituent refid="VA"/>
+        </Site>
+      </ConstituentArray>
+      <Coordinations>6.0 3.0 6.0 6.0</Coordinations>
+    </Parameter>
+    <Parameter type="MQMZ">
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+          <Constituent refid="VA"/>
+        </Site>
+      </ConstituentArray>
+      <Coordinations>6.0 6.0 6.0 6.0</Coordinations>
+    </Parameter>
+    <Parameter type="MQMX">VL0H+VL0S*(T-1823.15)+(8.680713115292674e-07)*(P-101325)<ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="C"/>
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+          <Constituent refid="VA"/>
+        </Site>
+      </ConstituentArray>
+      <MixingCode type="G"/>
+      <Exponents>0 0 0 0</Exponents>
+    </Parameter>
+    <Parameter type="MQMX">VL1H<ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="C"/>
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="VA"/>
+          <Constituent refid="VA"/>
+        </Site>
+      </ConstituentArray>
+      <MixingCode type="G"/>
+      <Exponents>0 1 0 0</Exponents>
+    </Parameter>
   </Phase>
   <Phase id="DIAMOND_A4">
     <Model type="CEF">
@@ -192,5 +322,64 @@
       </ConstituentArray>
     </Model>
     <Parameter type="G">1.0*GDIAC<Order>0</Order><ConstituentArray><Site refid="0"><Constituent refid="C"/></Site></ConstituentArray></Parameter>
+  </Phase>
+  <Expr id="VBBH">67054.55957024285</Expr>
+  <Expr id="VBBS">-34.724984350623835</Expr>
+  <Expr id="VFCH">58630.61981115144</Expr>
+  <Expr id="VFCS">-16.435131653563417</Expr>
+  <Expr id="VFCL">-36342.790120919875</Expr>
+  <Expr id="VCEH">1869.5941669530832</Expr>
+  <Expr id="VCES">0.0</Expr>
+  <Expr id="VL0H">-24778.827250615792</Expr>
+  <Expr id="VL0S">1.7204709433449097</Expr>
+  <Expr id="VL1H">-913.3406387763689</Expr>
+  <Phase id="CEMENTITE_D011">
+    <Model type="CEF">
+      <ConstituentArray>
+        <Site id="0" ratio="3">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site id="1" ratio="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+    </Model>
+    <Parameter type="G">
+      <Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+      <Interval in="T" lower="0.0" upper="489.999999951">(4*(1850.46303129705 - 2.44169146876874*T*(1.41664329247734e-09*T**3 + 4.54884890643208e-27*T**9 + 7.39447848815223e-44*T**15 + 1.98231332556788e-60*T**21) + 24.9435*T*ln(1 - exp(-331.894890780825/T)) - 0.0032395321297542*T**2))+4*(VCEH-1850.46303129705 - VCES*(T-664.0))</Interval>
+      <Interval in="T" lower="489.999999951" upper="10000.0">(4*(1850.46303129705 + 24.9435*T*ln(1 - exp(-331.894890780825/T)) - 2.33553363147735*(-412.9963198952 + T + 0.548182389731728*T*(8.01867399936489e+127*T**(-49) + 4.82365045739851e+90*T**(-35) + 4.95196002586346e+53*T**(-21) + 3.22963367797259e+17*T**(-7))) - 0.0032395321297542*T**2))+4*(VCEH-1850.46303129705 - VCES*(T-664.0))</Interval>
+    </Parameter>
+    <Parameter type="V0">2.32499712498536e-05<ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+      <Order>0</Order>
+    </Parameter>
+    <Parameter type="VA">
+      <Order>0</Order>
+      <ConstituentArray>
+        <Site refid="0">
+          <Constituent refid="FE"/>
+        </Site>
+        <Site refid="1">
+          <Constituent refid="C"/>
+        </Site>
+      </ConstituentArray>
+      <Interval in="T" lower="0" upper="449.2753707477147">(0.02437304356957028)*(T/449.2753707477147)**3+(-0.019827222947965385)*(T/449.2753707477147)**4</Interval>
+      <Interval in="T" lower="449.2753707477147" upper="600">(0.004545820621604895)+(0.002784759933080342)*((T-449.2753707477147)/100)+(0.0007875715822517231)*((T-449.2753707477147)/100)**2</Interval>
+      <Interval in="T" lower="600">(0.010532338042979367)+(5.1588886279708756e-05)*(T-600)</Interval>
+    </Parameter>
   </Phase>
 </Database>

@@ -11,7 +11,7 @@ from tinydb import where
 
 from libreCalphad.fitting import fit_heat_capacity_candidate
 from libreCalphad.models.energy import create_espei_custom_refstate_stable
-from librecalphad_databases.db_utils import load_database
+from librecalphad_databases.db_utils import load_database, write_database_xml
 from librecalphad_databases.endmember_implementation import verify_implementation_roundtrip
 
 
@@ -78,7 +78,7 @@ def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, 
     liquid = where("phase_name") == "LIQUID"
     assert source.search(liquid) == working.search(liquid)
     path = tmp_path / "test.xml"
-    working.to_file(path, fmt="xml")
+    write_database_xml(working, path)
     exported = Database(path)
     assert verify_implementation_roundtrip(working, exported)["status"] == "passed"
     t = np.array([150., 298.15, 3133.345, 6000.])

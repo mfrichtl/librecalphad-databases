@@ -40,6 +40,58 @@ if using the pairs in the objective.
 
 ## Current focus: condensed phases
 
+### Installed joint-013 and Fe–C molar volumes
+
+[`LC-steels-thermo.xml`](../../LC-steels-thermo.xml) uses the selected
+full-Lobo-weight joint-013 occupied-site energies. Both `BCC_A2` and
+`FCC_A1` have `FE,VA` on the metal sublattice and `C,VA` on the interstitial
+sublattice. The unary vacancy terms are retained; the carbon-bearing
+vacancy endmembers use the same substitutional vacancy energy plus the
+selected interstitial insertion energy. `CEMENTITE_D011` remains
+stoichiometric Fe₃C. The `SUBG` liquid preserves both pure-liquid Gibbs
+references and the selected atmospheric exchange. Include `VA` for its
+spectator anion when constructing a pycalphad `Model`. Obtain liquid volume
+from `∂GM/∂P` at the relaxed pair fractions; the SUBG model has no native `VM`.
+
+| Volume assessment | Data used | Baseline → fitted RMSE (cm³/mol atoms) |
+|---|---|---:|
+| FCC single C insertion term | 44 Ridley–Stuart lattice-derived volumes | 0.4893 → 0.0121 |
+| Liquid single Fe–C pair-exchange term | 106 Ogino and 6 Jimbo–Cramb density-derived volumes | 0.2238 → 0.0486 |
+| Fe₃C thermal expansion | 31 Wood Fig. 3(a) points, 4.2–600 K | 0.02248 → 0.00085 |
+
+The 47 independent Onink FCC states give an RMSE of 0.0268 cm³/mol atoms.
+Whole-source liquid holdouts give 0.0540 (Jimbo–Cramb) and 0.0580 (Ogino);
+the most dilute Ogino alloy does not improve. The Fe volume pairs remain
+frozen. There is no fitted BCC carbon, graphite, or pure liquid-C volume
+and no compression model. See the [density policy](../../../docs/molar-volume.md#comparing-with-the-original-observations)
+and [local installation review](joint-013-live-installation/report.md) for
+equations, applicable ranges, fixed-site and relaxed checks, and source hashes.
+
+At 101325 Pa the vacancy-enabled model gives **1771.16490 K** and
+**0.32139/0.69939/2.10693 at.% C** (δ/γ/liquid), about +1.01 K relative
+to the occupied-metal joint-013 seed. The relaxed Fe-site vacancy
+fractions at the tie are \(3.62\times10^{-5}\) in δ and
+\(1.84\times10^{-4}\) in γ. Gustafson gives 1767.76007 K and
+0.43072/0.79347/2.40661 at.% C. The volume additions leave the peritectic
+and the three matched atmospheric diagrams unchanged within numerical
+precision.
+
+Replay in a fresh review directory, using the **prior** installed XML
+from `646a933`, the selected bundle and the supplied Gustafson TDB:
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+git show 646a933:librecalphad_databases/LC-steels-thermo.xml > /path/to/prior.xml
+diagram_styles=$(dirname "$(find "$fe/joint-011-pressure" -name diagrams.py | head -1)")
+export PYTHONPATH="$PWD" PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1
+export MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python "$fe/stage_joint013.py" --prior /path/to/prior.xml \
+  --selected "$fe/joint-013-lobo-weights-verified" --datasets ../ESPEI-datasets \
+  --output /path/to/new-review
+python "$fe/review_joint013_installation.py" --run /path/to/new-review \
+  --gustafson /path/to/cfe_gus.tdb --diagram-styles "$diagram_styles"
+```
+
 ### Working seed for Fe-rich high-temperature phase diagrams
 
 Resume detached peritectic and δ-boundary work from the

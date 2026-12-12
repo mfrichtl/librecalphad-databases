@@ -358,13 +358,19 @@ def verify_implementation_roundtrip(
     for dbf in (expected, reloaded):
         grouped = {}
         for record in dbf._parameters.all():
-            key = _freeze({k: v for k, v in record.items() if k != "parameter"})
+            key = (record["parameter_type"], _freeze({k: v for k, v in record.items() if k != "parameter"}))
             grouped.setdefault(key, []).append(record["parameter"])
         groups.append(grouped)
     if groups[0].keys() != groups[1].keys():
         raise ValueError("Parameter identities changed during XML round-trip.")
     for key, left in groups[0].items():
         right = groups[1][key]
+        if key[0] == "MQMZ":
+            # Coordination numbers are stored in the metadata key. MQMZ has
+            # no Gibbs expression; require its absence in both databases.
+            if len(left) != len(right) or any(value is not None for value in left + right):
+                raise ValueError("MQMZ coordination records changed during XML round-trip.")
+            continue
         # Bipartite matching: tolerant closeness is not transitive. Duplicates
         # are preserved, never summed or collapsed by parameter identity.
         assigned = {}

@@ -298,6 +298,9 @@ now adds Lu, Selleby and Sundman's pressure-paper `V0`/`VA` pairs to
 occupied BCC `FE:VA`, FCC `FE:VA` and liquid `FE`, leaving the fitted
 Gibbs coefficients unchanged. The [molar-volume review](molar-volume-review.md)
 links the three exact source records and documents the pressure comparison.
+The [joint-013 SUBG liquid](../C-FE/README.md#installed-joint-013-and-fec-molar-volumes)
+evaluates the same pure-liquid Fe volume through the pressure derivative
+of its `MQMG` endmember.
 No `VC` or `VK` is installed: the active engine provides linear pressure
 work and no magnetic volume or compression for these records.
 
