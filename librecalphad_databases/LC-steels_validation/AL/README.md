@@ -1,10 +1,11 @@
 # Unary aluminum assessment setup
 
-Start with ambient-pressure `FCC_A1` and `LIQUID` for pure Al. The first
-fit needs primary calorimetry on both sides of melting. Use FCC Al as
-the standard element reference at 298.15 K. Treat gas, metastable BCC/HCP
-lattice stabilities, explicit vacancies, and pressure-dependent volumes as
-separate scopes.
+Assess ambient-pressure `FCC_A1` and `LIQUID` for pure Al and a separate
+[neutral monatomic `GAS` endmember](#neutral-monatomic-gas). The first
+condensed-phase fit uses primary calorimetry on both sides of melting.
+Use FCC Al as the standard element reference at 298.15 K. Metastable
+BCC/HCP lattice stabilities, explicit vacancies, and pressure-dependent
+condensed-phase volumes are separate scopes.
 
 ## Repository audit
 
@@ -261,6 +262,56 @@ including the full unary Gibbs energy once in the pure `MQMG` endpoint.
 Verify \(G/H/S/C_p\) parity on a declared mole-of-Al basis before and
 after XML reload, including the melting neighborhood. Successful
 unary `GD` evaluation alone does not establish SUBG parity.
+
+## Neutral monatomic gas
+
+Use `GAS`, `AL` on one unit site, for neutral atomic Al (Al I). This
+follows the [neutral Fe gas model](../FE/README.md#installed-neutral-fe-i-partition-sum).
+Al₂, ions, and oxide species are outside this endmember's scope.
+
+[Wagman et al. (1968), Table 29(1), printed p. 207 (PDF p. 213)](https://doi.org/10.6028/nbs.tn.270-3)
+lists neutral `Al` in state `g` in row 2, directly below `Al` in state
+`c`. The five [disabled `P207R02` records](https://github.com/mfrichtl/ESPEI-datasets/tree/master/datasets/1-unary/Al/non-equilibrium-thermochemical/Wagman1968)
+preserve the evaluated row on a source placeholder. It gives, per mole
+of Al atoms:
+
+| Quantity | SI value | Reference |
+|---|---:|---|
+| \(\Delta_\mathrm f H^\circ(298.15\,\mathrm K)\) | 326.352 kJ/mol | FCC Al at 298.15 K |
+| \(\Delta_\mathrm f H^\circ(0\,\mathrm K)\) | 324.009 kJ/mol | Crystalline Al at 0 K |
+| \(\Delta_\mathrm f G^\circ(298.15\,\mathrm K)\) | 285.767 kJ/mol | FCC Al at 298.15 K |
+| \(H^\circ(298.15\,\mathrm K)-H^\circ(0\,\mathrm K)\) | 6.920 kJ/mol | Gas at 0 K |
+| \(S^\circ(298.15\,\mathrm K)\) | 164.431 J/(mol·K) | Wagman's ideal-gas standard state |
+| \(C_p^\circ(298.15\,\mathrm K)\) | 21.380 J/(mol·K) | Wagman's ideal-gas standard state |
+
+Use these as historical checks. The formation Gibbs energy follows
+from the formation enthalpy and the gas–FCC entropy difference to
+printed precision. The two formation enthalpies are likewise connected
+by the gas and FCC thermal increments. Do not count them as independent
+constraints or treat the single \(C_p^\circ\) value as a temperature
+series. The source defines an ideal gas at unit fugacity; the archived
+pressure is nominal 101325 Pa. Match the gas pressure convention
+explicitly when comparing with 1-bar tables.
+
+For a first detached candidate, use ideal monatomic translation
+(\(C_{p,\mathrm{trans}}=5R/2\)) and an electronic partition sum with
+weights \(2J+1\) from verified [NIST Al I levels](https://physics.nist.gov/PhysRefData/Handbook/Tables/aluminumtable5.htm).
+Include the ground-term fine structure and verify level coverage over
+the selected temperature range. Prefer a modern FCC-to-atom enthalpy
+anchor: [NIST WebBook](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7429905&Mask=1)
+gives CODATA \(330\pm4\) kJ/mol and JANAF \(329.70\) kJ/mol at 298.15 K.
+Keep [JANAF Al-005](https://janaf.nist.gov/tables/Al-005.html) as the
+1-bar thermal comparison; these evaluations are not independent
+replicates. Verify and archive the adopted inputs and comparison
+values before using them in a run.
+
+Compare candidate and XML-reloaded \(G/H/S/C_p\) at matched reference
+conditions. If reviewing vapor equilibrium, verify that
+\(RT\ln(p_\mathrm{Al}/p^\circ)\) enters the atomic gas chemical potential
+once. Check against vapor-pressure evidence with identified species
+and flag the liquid extrapolation beyond the calorimetry range; the
+room-temperature Wagman row does not validate boiling or total vapor
+pressure.
 
 ## Fit entry criteria
 
