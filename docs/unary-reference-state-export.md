@@ -9,7 +9,7 @@ parameters. The existing architecture has two coordinated channels:
 
 | Channel | Owner | Responsibility |
 |---|---|---|
-| Fitting inputs and results | librecalphad | Fit experimental CPM with `libreCalphad/models/heat_capacity.py`; review fitted models and diagnostics. |
+| Fitting inputs and results | librecalphad | Fit experimental `CPM` directly with `fit_heat_capacity_candidate` on validated source rows; review fitted models and diagnostics. |
 | Reference-state registry | librecalphad-refstates, `LCRefstates.json` | Store approved model dictionaries and stable-phase symbol aliases. |
 | Gibbs expression builder | librecalphad, `libreCalphad/models/energy.py` | `create_espei_custom_refstate_stable` builds the non-native Gibbs terms used for both stable and other phase entries. |
 | ESPEI plugin | librecalphad-refstates, `refstate.py` and `setup.py` | Register `LCRefState` and construct the three dictionaries consumed by ESPEI. |
@@ -19,6 +19,12 @@ parameters. The existing architecture has two coordinated channels:
 This document describes the implemented data flow and recommended review process.
 It does **not** imply that the currently known Cp export mismatches have been fixed
 or that existing assessment outputs have been accepted.
+
+For Cp, verify coverage against the inputs to the direct libreCalphad fit,
+including observations below 298.15 K. ESPEI's thermochemical temperature
+filter excludes those rows; do not use ESPEI parameter generation or likelihood
+selection to check what Cp data the assessment uses. Export parity is a
+separate check on the fitted model.
 
 The separately invoked [thermochemical trial workflow](thermochemical-trials.md)
 now implements disposable stable-unary plugin/native generation, joint affine H/S

@@ -26,9 +26,14 @@ in J/(mol Al·K). The cell was sealed under about 4 kPa He; 101325 Pa in
 the record is nominal. Table 2 and the low-temperature regression share
 these measurements. At 298.15 K the paper's table prints \(S^\circ=28.24\)
 and the discussion gives \(28.4\pm0.1\) J/(mol Al·K); both remain disabled.
-The installed ESPEI thermochemical likelihood drops all 68 points below
-its 298.15 K cutoff. Use the validated `CPM` record in the low-temperature
-fit workflow before ESPEI generation.
+
+The [Takahashi–Azumi–Sekine ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/Takahashi1989-aluminum-calorimetry.md)
+brings the inventory to **54 records: six enabled series and 48 disabled
+records**. Table 1 adds 189 FCC laser-flash `CPM` observations from 81.49
+to 874.04 K. Preserve all five series and repeated measurements under one
+specimen/calibration lineage. Table 2's 18 smoothed values are disabled;
+Eq. (1) and the Fig. 1 replot share Table 1. Together with Downie–Martin's
+adiabatic series this gives 257 primary FCC observations.
 
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
@@ -42,7 +47,7 @@ pure-endpoint normalization. Fit detached from these interfaces.
 
 | Priority | Source | Use and independence check |
 |---|---|---|
-| 1 — direct FCC \(C_p\) | Downie–Martin (1980), archived above; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), 80–880 K | Recover the Takahashi observation table and compare the two adiabatic series over their shared temperature coverage. |
+| 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash | Compare the direct observations over their shared temperature coverage, retaining the two source lineages. |
 | 1 — solid enthalpy check | [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Use original relative enthalpy for an independent check of the direct \(C_p\) fit, especially near melting. Preserve IPTS-68 and the source's reference temperature. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
 | 1 — liquid and fusion | [McDonald (1967)](https://doi.org/10.1021/je60032a037), 366–1647 K across both phases; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914) | Recover McDonald's drop-enthalpy rows, fusion reduction, and crucible-reaction treatment; check the liquid slope and fusion jump against Schmidt's independent calorimetry. Keep fitted slopes, enthalpies and the fusion jump linked to their parent measurements. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Open Fig. 3 has the authors' pulse-heating markers, distinct from fit lines and literature markers. The liquid \(C_p\) and reported fusion jump come from the same series. Preserve 2.3 bar and the fixed-point pyrometry calibration; do not treat the plateau as an independent melt-temperature observation. |
@@ -54,8 +59,7 @@ workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
 McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
-Globus. The Takahashi, Ditmars, McDonald and Schmidt primary tables
-still need recovery.
+Globus. The Ditmars, McDonald and Schmidt primary tables still need recovery.
 
 Use [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
 Al-003 liquid), [Desai](https://doi.org/10.1007/BF00503647), and SGTE
@@ -73,8 +77,11 @@ their stated ranges, with matched Gibbs reference conventions.
    temperature scale, sample/branch, and enthalpy reference. Use whole
    sources for holdouts. Preserve intervals for mean heat capacities and
    compare them as enthalpy differences over those intervals.
-2. Document the FCC model and test it on validated `CPM` using
-   `fit_heat_capacity_candidate` before ESPEI generation. A low-temperature
+2. Document the FCC model and fit validated `CPM` directly with libreCalphad's
+   `fit_heat_capacity_candidate`. Verify coverage against the direct-fit inputs
+   at the reported temperatures. Do not check ESPEI parameter generation or
+   likelihood selection for Cp data; its thermochemical filter excludes rows
+   below 298.15 K. A low-temperature
    lattice contribution with a \(T^3\) limit describes acoustic phonons;
    a linear-in-\(T\) electronic term applies to the normal metal at low
    temperature. Neither asymptote alone describes the full solid range.
