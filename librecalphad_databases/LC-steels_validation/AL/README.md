@@ -415,6 +415,69 @@ The report retains both unchanged parent shapes, the fixed 1-bar
 benchmarks, source hashes, and independent \(C_p\) and enthalpy
 integration checks.
 
+### FCC molar volume and expansivity
+
+The detached `al-fcc-volume-001/fcc-al-volume.xml` implements the
+[Lu et al. atmospheric Table 1 row](https://github.com/mfrichtl/ESPEI-datasets/blob/master/datasets/1-unary/Al/volume/AL-VOLUME_MODEL_V0-FCC_A1-Lu2005-atmospheric-table-1.json)
+as native `V0` and `VA` on occupied `FCC_A1` `AL:VA`, with site ratios
+1:1 and one mole of Al atoms per mole of formula. The ambient pressure
+reference is 101325 Pa. Use the unshifted pair:
+
+\[
+\begin{aligned}
+V_m(T) &= (9.7743\times10^{-6}\,\mathrm{m^3/mol\ Al})\exp[A(T)],\\
+A(T) &= (6.91213\times10^{-5})T
+       + \frac{4.86802\times10^{-11}}{3}T^3 + \frac{0.413484}{T},\\
+\alpha_V(T) &= \frac{d\ln V_m}{dT}
+             = 6.91213\times10^{-5}+4.86802\times10^{-11}T^2-0.413484/T^2.
+\end{aligned}
+\]
+
+Here \(T\) is in K, \(A\) is the dimensionless `VA`, and \(\alpha_V\) is
+volumetric expansivity in \(\mathrm{K^{-1}}\). To compare with the archived
+linear expansivity for cubic Al, use \(\alpha_V/3\). The `V0` prefactor
+is not the physical volume at 298.15 K. All coefficients are from the
+validated row; no fitting or pressure correction of observations was
+performed.
+
+| Temperature (K) | \(V_m\) (cm³/mol Al) | \(\alpha_V\) (\(\mathrm{K^{-1}}\)) |
+|---:|---:|---:|
+| 298.15 | 9.995969 | \(6.87972\times10^{-5}\) |
+| 600 | 10.231011 | \(8.54976\times10^{-5}\) |
+| 900 | 10.530274 | \(1.08042\times10^{-4}\) |
+
+The model reproduces the five Cornish–Burke values replotted by Lu with
+an RMSE of **0.0092 cm³/mol Al**. These are a source-reproduction check.
+The RMSE against the 43 separate Leitner FCC density conversions at 2.3 bar
+is **0.133 cm³/mol Al**; this uses the atmospheric curve without modeling
+compression. Each volume series is scored once. The two digitized linear
+expansivity series are separate comparisons; values outside the review
+window are recorded as unscored. The unresolved Fig. 3(c) expansion scale
+is excluded.
+
+The XML is an isolated volume fixture with no assessed Gibbs energy.
+pycalphad supplies the linear term \(V_m(T)(P-101325\,\mathrm{Pa})\);
+the XML reload preserved `VM`, its derivative and the expected
+\(G,H,S,C_p\) pressure increments. The usable review range is
+**298.15 ≤ \(T\) < 933.47 K**. pycalphad can extrapolate single-interval
+parameters despite the stored XML limits; `volume_and_expansivity`
+enforces the reviewed range. The installed LC-steels database is unchanged.
+
+Reproduce the volume-only bundle from the repository root with an
+unused output directory:
+
+```sh
+python -m librecalphad_databases.LC-steels_validation.AL.fcc_volume \
+  --datasets ../ESPEI-datasets/datasets/1-unary/Al/volume \
+  --output-dir librecalphad_databases/LC-steels_validation/AL/al-fcc-volume-replay
+```
+
+`volume-expansivity.csv` provides \(V_m\) and \(\alpha_V\) on the checked
+grid. `observation-comparisons.csv` retains the source pressures and
+residuals, and the manifest hashes the five input JSONs and outputs.
+The \(T V_m B_T\alpha_V^2\) heat-capacity correction still needs a verified
+isothermal modulus and was not applied here.
+
 ## Fit entry criteria
 
 1. Archive and validate the original selected rows and comparison anchors
