@@ -188,10 +188,29 @@ be supported over the entire interval. The near-ambient McDonald FCC
 comparison is covered from its 298.15 K reference. The Ditmars drops
 begin above 298.15 K but all use 273.15 K as their zero, so the full
 increment remains unsupported by this correction. Keep its original
-reference. Before attempting the matched full-range fit, verify cold-end
-elasticity and expansion and justify any near-melting continuation.
-Keep both Bigdeli benchmarks and the Ditmars and McDonald increments
+reference. Keep both Bigdeli benchmarks and the Ditmars and McDonald increments
 outside the objective.
+
+### Low-temperature modulus evidence
+
+The [Kamm–Alers Table I \(B_S\) record](https://github.com/mfrichtl/ESPEI-datasets/blob/b8bf724908d799d9e7d392147a8dcc0ac522e4ba/datasets/1-unary/Al/elasticity/AL-BULK_MODULUS_ADIABATIC-FCC_A1-KammAlers1964-table-I.json)
+provides the cold-end modulus from 4.2–300 K ultrasonic experiments.
+The table samples the authors' smoothed curves every 20 K, with a
+separately labeled extrapolated 0 K value. Evaluations below its first
+in-range table row at 20 K would depend on the interpolation and treatment
+of that extrapolated anchor. The two studies overlap at 293–300 K;
+at 300 K their reported values are **76.08 GPa** (Kamm–Alers) and
+**75.71 GPa** (Gerlich–Fisher), a **0.37 GPa** difference. Review how to
+join the series before using them as a continuous input.
+
+The supported range of the \(C_p\) correction remains **298.15–925 K**.
+Extending it downward needs compatible low-temperature \(V_m,\alpha_V\);
+reaching the solid-side melting point needs a separately justified
+modulus continuation. Kamm–Alers used Corruccini–Gniewek for its
+sample-length corrections, so that expansion compilation would be a
+shared input. Kroeger–Swenson and Collins–White–Swenson are separate
+dilatometry leads; their ranges, reference lengths and overlap still need
+review. No \(C_p\) optimization or modulus splice was performed here.
 
 ## Vacancy and continuation scope
 

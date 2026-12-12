@@ -125,6 +125,12 @@ adds four disabled elastic records, for **121 records: 13 enabled and
 108 disabled**. The 27 Table 2 rows cover 293–925 K. The printed adiabatic
 bulk modulus is a dependent reduction of the same ultrasonic stiffnesses.
 
+The [Kamm–Alers source audit](https://github.com/mfrichtl/ESPEI-datasets/blob/b8bf724908d799d9e7d392147a8dcc0ac522e4ba/source-data/KammAlers1964-aluminum-elasticity.md)
+adds five disabled elastic records, for **126 records: 13 enabled and
+113 disabled**. Table I gives low-temperature reductions through 300 K,
+with an extrapolated 0 K row. The source audit preserves the original
+printing and explains the arithmetic corrections at 40 and 180 K.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
