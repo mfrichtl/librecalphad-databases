@@ -33,6 +33,8 @@ as did the database-specific unary trial/baseline/implementation modules under
 - [LC-steels Fe assessments](librecalphad_databases/LC-steels_validation/FE/README.md)
   and [carbon assessments](librecalphad_databases/LC-steels_validation/C/README.md)
   document the installed models and the original review archives.
+- [Unary Al source audit and fit setup](librecalphad_databases/LC-steels_validation/AL/README.md)
+  inventories the evidence and prioritizes primary calorimetry.
 - [mf-steel and support databases](librecalphad_databases/README.md) describe the
   legacy files and validation examples. They have not been reassessed in the split.
 

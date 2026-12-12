@@ -1,0 +1,84 @@
+# Unary aluminum assessment setup
+
+Start with ambient-pressure `FCC_A1` and `LIQUID` for pure Al. The first
+fit needs primary calorimetry on both sides of melting. Use FCC Al as
+the standard element reference at 298.15 K. Treat gas, metastable BCC/HCP
+lattice stabilities, explicit vacancies, and pressure-dependent volumes as
+separate scopes.
+
+## Repository audit
+
+[`ESPEI-datasets/datasets/1-unary/Al/`](https://github.com/mfrichtl/ESPEI-datasets/tree/master/datasets/1-unary/Al)
+at `c658049` contains **42 records: 0 enabled, 42 when disabled records
+are included** through the ESPEI loader.
+
+| Records | Use in the initial assessment |
+|---|---|
+| 29 Wagman (1968), Table 29(1), p. 207 | Five records for crystalline Al (row 1), including evaluated \(C_p\), \(H(298.15)-H(0)\), and \(S(298.15)\). These provide reference context only; a standard formation zero does not constrain a Gibbs fit. The remaining records describe gas species (including Al₂ and ions) or aqueous Al³⁺, on source-specific phase placeholders. No liquid calorimetry. |
+| 7 evaluated FCC records | Five Stott–West positron/structure records and two Kraftmakher vacancy evaluations. Use for a later vacancy-source crosswalk. They provide neither a bulk \(C_p(T)\) series nor an independently constrained explicit vacancy model. |
+| 6 Lu et al. (2005) FCC volume records | One series of five Cornish–Burke `VM` points replotted by Lu, two handbook expansivity series, two printed expansion series, and one assessed `V0`/expansivity parameter set. All comparison-only; Fig. 3(c)'s ordinate still needs review. No liquid-volume observations are archived here. |
+
+The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
+validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
+have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
+the SUBG liquid contains C and Fe on the first constituent array and
+spectator `VA` on the second. Later transfer will need explicit ordered
+Al endmember mappings, an agreed SER convention, and a checked SUBG
+pure-endpoint normalization. Fit detached from these interfaces.
+
+## First sources to acquire
+
+| Priority | Source | Use and independence check |
+|---|---|---|
+| 1 — direct FCC \(C_p\) | [Downie–Martin (1980)](https://doi.org/10.1016/0021-9614(80)90176-7), 6–300 K; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), 80–880 K | Complementary adiabatic calorimetry with shared temperature coverage. Recover observations separately from smoothed tables and compare sources over the overlap. |
+| 1 — solid enthalpy check | [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Use original relative enthalpy for an independent check of the direct \(C_p\) fit, especially near melting. Preserve IPTS-68 and the source's reference temperature. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
+| 1 — liquid and fusion | [McDonald (1967)](https://doi.org/10.1021/je60032a037), 366–1647 K across both phases; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914) | Recover McDonald's drop-enthalpy rows, fusion reduction, and crucible-reaction treatment; check the liquid slope and fusion jump against Schmidt's independent calorimetry. Keep fitted slopes, enthalpies and the fusion jump linked to their parent measurements. |
+| 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Open Fig. 3 has the authors' pulse-heating markers, distinct from fit lines and literature markers. The liquid \(C_p\) and reported fusion jump come from the same series. Preserve 2.3 bar and the fixed-point pyrometry calibration; do not treat the plateau as an independent melt-temperature observation. |
+| 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027) | Separate Phillips's normal and superconducting branches. Use Giauque–Meads as a second low-temperature source and note the overlap with JANAF's evaluation. |
+
+The [Al source checklist](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/future-sources/Al.md)
+tracks access, source lineage, and secondary leads. The [Gabriel et al.
+workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
+McDonald, Downie–Martin and Schmidt. Check each series against the
+original pages; their rescaled uncertainties and molecular simulations are
+not extra measurements. The workbook listing routes downloads through
+Globus. Primary table recovery is still open for the first-priority sources.
+
+Use [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
+Al-003 liquid), [Desai](https://doi.org/10.1007/BF00503647), and SGTE
+([Dinsdale](https://doi.org/10.1016/0364-5916(91)90030-N)) as evaluated
+comparisons. JANAF's liquid table includes a metastable/glass continuation
+below melting; it does not establish measured undercooled \(C_p\).
+Benchmark the eventual reloaded fit against both SGTE and
+[He et al. (2021)](https://doi.org/10.1016/j.calphad.2021.102250) over
+their stated ranges, with matched Gibbs reference conventions.
+
+## Fit entry criteria
+
+1. Archive and validate the original selected rows and comparison anchors
+   in `ESPEI-datasets`. Record the mole-of-Al basis, reported pressure,
+   temperature scale, sample/branch, and enthalpy reference. Use whole
+   sources for holdouts. Preserve intervals for mean heat capacities and
+   compare them as enthalpy differences over those intervals.
+2. Document the FCC model and test it on validated `CPM` using
+   `fit_heat_capacity_candidate` before ESPEI generation. A low-temperature
+   lattice contribution with a \(T^3\) limit describes acoustic phonons;
+   a linear-in-\(T\) electronic term applies to the normal metal at low
+   temperature. Neither asymptote alone describes the full solid range.
+   Assess a higher-temperature correction only against independent data;
+   excess near melting alone cannot distinguish anharmonicity and vacancies.
+   Check export support before selecting a final form; native `THETA`
+   represents Einstein, and the existing generic exporter rejects Debye.
+3. Test a constant liquid \(C_p\) over the measured stable-liquid interval
+   before adding a slope. If measurements are reported as enthalpy,
+   check the constant-\(C_p\) prediction as a linear same-phase enthalpy
+   increment. Do not manufacture point `CPM` rows by differentiating a
+   published regression. Jointly check the separate fusion constraints
+   \(G_\mathrm{liq}(T_m)=G_\mathrm{fcc}(T_m)\) and
+   \(H_\mathrm{liq}(T_m)-H_\mathrm{fcc}(T_m)=\Delta H_\mathrm{fus}\),
+   using the [ITS-90 Al fixed point](https://srdata.nist.gov/its90/tables/table_iii.html)
+   (933.473 K at standard atmospheric pressure) and a verified calorimetric
+   fusion value. Same-phase enthalpy increments cannot fix affine offsets.
+4. Use the [LCRefState export workflow](../../../docs/unary-reference-state-export.md)
+   after reviewing the candidate. Check positive-temperature \(G/H/S/C_p\)
+   and the melting crossing on reloaded XML before any integration review.
