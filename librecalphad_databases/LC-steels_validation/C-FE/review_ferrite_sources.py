@@ -145,7 +145,7 @@ def review_new_activity(output, databases, smith, darken, *, labels=LABELS, styl
                 return w/(1-w/1e6) if mass_gain else w
 
             predicted = np.array([prediction(a) for a in act])
-            ax.plot(grid, [prediction(a) for a in grid], styles[key], label=labels[key])
+            ax.plot(grid, [prediction(a) for a in grid], ls=styles[key], label=labels[key])
             err_ax.scatter(act, predicted-obs, s=14)
             for i, (a, y, yhat) in enumerate(zip(act, obs, predicted, strict=True), 1):
                 rows.append({"source": name, "file": str(DARKEN if mass_gain else SMITH), "row": i, "T_K": t,

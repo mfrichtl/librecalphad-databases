@@ -94,6 +94,34 @@ PYTHONPATH="$PWD" MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   --output "$fe/joint-013-gustafson-benchmark" --workers 6
 ```
 
+### ESPEI sampling check on the selected joint-013 fit
+
+The [local sampling report](joint-013-mcmc/comparison/report.html) compares
+the joint-013 seed with matched deterministic replays and the highest
+retained draw from two independent ESPEI ensembles. The likelihood keeps
+all 590 reported terms (including three grouped Swartz δ treatments)
+and the original Lobo–Geiger weight. Only `VBBH` and `VBBS` vary. The
+reloaded comparisons include joint-011, Gustafson and the same source
+holdouts; the chains are sensitivity evidence under the stated objective.
+
+Both deterministic starts recovered \(Q=332.80931175\). The highest
+retained ESPEI draw gave \(Q=332.80958637\) and moved the peritectic by
+only \(+0.0012\) K. The draw supplies no basis to replace the selected
+joint-013 coefficients under this likelihood.
+
+```sh
+fe=librecalphad_databases/LC-steels_validation/C-FE
+export PYTHONPATH="$PWD" PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1
+export MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python "$fe/sample_selected_seed.py" \
+  --selected "$fe/joint-013-lobo-weights-verified" \
+  --control "$fe/joint-011-pressure" --datasets ../ESPEI-datasets \
+  --output "$fe/joint-013-mcmc" --workers 8
+python "$fe/review_selected_mcmc.py" \
+  --run "$fe/joint-013-mcmc" --datasets ../ESPEI-datasets \
+  --gustafson /path/to/cfe_gus.tdb --workers 6
+```
+
 ### Atmospheric energy refit
 
 Use `fit_atmospheric.py` to compare `VBBS` free with `VBBS` and `VFCS`

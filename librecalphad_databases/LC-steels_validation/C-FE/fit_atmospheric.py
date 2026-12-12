@@ -157,9 +157,9 @@ def add_swartz_results(objective, rows, params, database):
     return errors
 
 
-def solve_arms(trial, start, included, activity, *, arms=ARMS, row_multipliers=None):
+def atmospheric_residuals(trial, included, activity):
+    """The reported inherited rows and three equally weighted Swartz δ treatments."""
     model = trial.objective.model
-    refit = trial.refit
     t, x, target = (np.array([r[k] for r in activity]) for k in ("T", "x", "target"))
     groups = [np.array([r["group"] == f"Swartz delta {n}" for r in activity]) for n in TREATMENTS["delta"]]
     from fit import ACTIVITY_SIGMA
@@ -171,6 +171,12 @@ def solve_arms(trial, start, included, activity, *, arms=ARMS, row_multipliers=N
         raw = model.evaluate("BCC_A2", t, x, trial.full(free))[:, 1] - target
         return np.r_[historical[included], [np.mean(raw[group])/scale for group in groups]]
 
+    return residuals
+
+
+def solve_arms(trial, start, included, activity, *, arms=ARMS, row_multipliers=None):
+    refit = trial.refit
+    residuals = atmospheric_residuals(trial, included, activity)
     vectors, results = {}, {}
     for key, names in arms.items():
         indices = [list(np.array(refit.NAMES)[refit.FREE]).index(name) for name in names]
