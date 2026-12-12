@@ -31,6 +31,7 @@ def load_unary_thermochemical_data(
     """Read active exact-target CPM/GM/HM/SM/DH/DS unary JSON records.
 
     DH/DS are explicitly declared same-phase increments relative to the supplied
+    temperature. Explicit source references must agree with that phase and
     temperature. Other labels, including interphase differences and formation
     properties, are inventoried as not selected, not silently interpreted.
     Numeric conversion only: no unit, molar-basis, or reference conversion.
@@ -48,8 +49,9 @@ def load_unary_thermochemical_data(
         label = path.relative_to(root).as_posix()
         if not isinstance(data, dict):
             continue
+        output = data.get("output")
         entry = {"source": label, "sha256": hashlib.sha256(raw).hexdigest(),
-                 "output": data.get("output"), "phases": data.get("phases")}
+                 "output": output, "phases": data.get("phases")}
         match = data.get("phases") == [phase] and data.get("components") == components
         if match and type(data.get("disabled", False)) is not bool:
             raise ValueError(f"{label}: disabled must be boolean.")
@@ -57,9 +59,24 @@ def load_unary_thermochemical_data(
             entry["status"] = "disabled"
         elif not match:
             entry["status"] = "outside_target"
-        elif data.get("output") not in ("CPM", "GM", "HM", "SM", "DH", "DS"):
+        elif output not in ("CPM", "GM", "HM", "SM", "DH", "DS"):
             entry["status"] = "unsupported_output"
         else:
+            source = data.get("source")
+            if output in ("DH", "DS") and isinstance(source, dict):
+                if source.get("reference_phase", phase) != phase:
+                    raise ValueError(
+                        f"{label}: {output} references {source['reference_phase']!r}; "
+                        f"this reader requires a same-phase {phase} reference."
+                    )
+                if "reference_temperature_K" in source and (
+                    _number(source["reference_temperature_K"], f"{label} reference T") != tref
+                ):
+                    raise ValueError(
+                        f"{label}: {output} source reference temperature "
+                        f"{source['reference_temperature_K']} K disagrees with the "
+                        f"declared increment reference {tref} K."
+                    )
             solver = data.get("solver", {})
             if not isinstance(solver, dict):
                 raise ValueError(f"{label}: manual solver object required.")
@@ -98,10 +115,9 @@ def load_unary_thermochemical_data(
                     raise ValueError(f"{label}: negative T is unsupported.")
                 observations.append({
                     "source": label, "reference": reference, "temperature": t,
-                    "pressure": pressure, "output": data["output"],
+                    "pressure": pressure, "output": output,
                     "observed": _number(value[0], f"{label} observation"),
-                    "reference_temperature": tref if data["output"] in ("DH", "DS")
-                    else None,
+                    "reference_temperature": tref if output in ("DH", "DS") else None,
                 })
             entry["status"] = "selected"
             entry["point_count"] = len(ts)

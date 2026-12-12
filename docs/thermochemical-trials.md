@@ -176,10 +176,13 @@ filenames/hashes and aligned observations are saved. No unit/site-ratio/referenc
 conversion is inferred from filenames, comments, or property labels.
 
 At this boundary **DH/DS mean same-phase increments from an explicitly supplied
-reference temperature**. Verify that the original table actually uses that
-reference before supplying it. A quantity measured for one phase but referenced
-to a different phase at a fixed temperature needs an explicit mapping outside
-this reader (for example, [Orr and Chipman's FCC Fe entropy table](../librecalphad_databases/LC-steels_validation/FE/README.md#bcc-thermochemical-exportreview-trial)).
+reference temperature**. If a record declares `source.reference_phase` or
+`source.reference_temperature_K`, the reader checks each declaration against
+the trial phase and reference temperature. For legacy records without those
+fields, verify the original reference before selection. A quantity measured
+for one phase but referenced to a different phase at a fixed temperature
+needs an explicit mapping outside this reader (for example,
+[McDonald's liquid Al drops](../librecalphad_databases/LC-steels_validation/AL/README.md#repository-audit)).
 Outputs such as `DH-BCC_A2-FCC_A1` are same-temperature interphase differences
 and are not used by this first unary calibration. Formation properties
 also need separate declared reference mappings and are not reinterpreted here.

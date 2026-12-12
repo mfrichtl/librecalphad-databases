@@ -11,6 +11,7 @@ import pytest
 from pycalphad import Database, variables as v
 
 from libreCalphad.fitting import fit_heat_capacity_candidate, save_candidate
+from librecalphad_databases.thermochemical import load_unary_thermochemical_data
 from librecalphad_databases.unary_trial import (
     run_unary_thermochemical_trial,
 )
@@ -34,6 +35,36 @@ for key, value in registry.items():
             (se.Symbol(value), se.And(v.T > 0, v.T < 10000)), (0, True)
         ) if isinstance(value, str) else create_espei_custom_refstate_stable(value))
 '''
+
+
+@pytest.mark.parametrize(("reference_phase", "reference_temperature", "error"), [
+    ("LIQUID", 298.15, None),
+    ("FCC_A1", 298.15, "requires a same-phase LIQUID reference"),
+    ("LIQUID", 300, "disagrees with the declared increment reference 298.15 K"),
+])
+def test_unary_drop_reference_must_match_declaration(
+    tmp_path, reference_phase, reference_temperature, error
+):
+    record = {
+        "components": ["AL"], "phases": ["LIQUID"], "output": "DH",
+        "reference": "fixture",
+        "solver": {"mode": "manual", "sublattice_site_ratios": [1],
+                   "sublattice_configurations": [["AL"]]},
+        "conditions": {"T": [1000], "P": 101325},
+        "values": [[[30000]]],
+        "source": {"reference_phase": reference_phase,
+                   "reference_temperature_K": reference_temperature},
+    }
+    (tmp_path / "drop.json").write_text(json.dumps(record))
+    target = dict(phase="LIQUID", components=["AL"], configuration=["AL"],
+                  site_ratios=[1], increment_reference_temperature=298.15)
+    if error is not None:
+        with pytest.raises(ValueError, match=error):
+            load_unary_thermochemical_data(tmp_path, **target)
+    else:
+        result = load_unary_thermochemical_data(tmp_path, **target)
+        row, = result["observations"]
+        assert row["output"] == "DH" and row["reference_temperature"] == 298.15
 
 
 @pytest.fixture

@@ -53,12 +53,14 @@ as a disabled reaction record for explicit fusion review. Its heat
 appears again in the Table 2 integrated \(H/S\), which share the measured
 \(C_p\) and use solid Al at 300 K as the reference.
 
-The [McDonald ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/33f1885be0197970e14f56be926ecacfb9b8f1ef/source-data/McDonald1967-aluminum-drop-calorimetry.md)
-brings Al to **76 records: eight enabled and 68 disabled**. Table III adds
+The [McDonald ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/956beb7c5d175b3fd001646446d01d01906ce047/source-data/McDonald1967-aluminum-drop-calorimetry.md)
+brings Al to **76 records: ten enabled and 66 disabled**. Table III adds
 16 FCC drops (365.8–920.8 K) and 10 liquid drops (941.4–1647.2 K), all
-relative to FCC Al at 298.15 K. These independent measurements are
-available for explicit enthalpy comparisons; generic ESPEI loading
-does not support their fixed-temperature reference. Keep the BN and TiB₂
+relative to FCC Al at 298.15 K. ESPEI's dataset loader retains both
+enabled `DH` records and their reference phase and temperature metadata.
+The phase-constrained comparison must use that reference for both
+branches; the stock ESPEI fixed-configuration likelihood does not score
+`DH`. Keep the BN and TiB₂
 crucible assignments, the flagged last BN drop at 727.5 K, and the
 nominal pressure visible in reviews. The 933 K marker has no observed
 enthalpy. The liquid slope, smoothed curves, and extrapolated fusion gap
