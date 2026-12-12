@@ -149,8 +149,9 @@ checks; it supplies no additional \(C_p\) observations.
 The apparatus references for Schmidt and McDonald are identified;
 thermometry and calibration details still need verification.
 
-Use the [Bigdeli FCC baseline](#required-bigdeli-fcc-benchmark) for new Al
-fits. Retain [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
+Use the [FCC Einstein model selection](fcc-model-selection.md) for the
+first shape comparison and the [Bigdeli FCC benchmark](#required-bigdeli-fcc-benchmark)
+for new Al fits. Retain [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
 Al-003 liquid), [Desai](https://doi.org/10.1007/BF00503647), and SGTE
 ([Dinsdale](https://doi.org/10.1016/0364-5916(91)90030-N)) as evaluated
 comparisons. JANAF's liquid table includes a metastable/glass continuation
@@ -329,18 +330,13 @@ pressure.
    temperature scale, sample/branch, and enthalpy reference. Use whole
    sources for holdouts. Preserve intervals for mean heat capacities and
    compare them as enthalpy differences over those intervals.
-2. Document the FCC model and fit validated `CPM` directly with libreCalphad's
-   `fit_heat_capacity_candidate`. Verify coverage against the direct-fit inputs
-   at the reported temperatures. Do not check ESPEI parameter generation or
-   likelihood selection for Cp data; its thermochemical filter excludes rows
-   below 298.15 K. A low-temperature
-   lattice contribution with a \(T^3\) limit describes acoustic phonons;
-   a linear-in-\(T\) electronic term applies to the normal metal at low
-   temperature. Neither asymptote alone describes the full solid range.
-   Assess a higher-temperature correction only against independent data;
-   excess near melting alone cannot distinguish anharmonicity and vacancies.
-   Check export support before selecting a final form; native `THETA`
-   represents Einstein, and the existing generic exporter rejects Debye.
+2. Use the [FCC Einstein comparison](fcc-model-selection.md#first-candidate-comparison)
+   and fit validated `CPM` directly with libreCalphad's
+   `fit_heat_capacity_candidate`. Verify coverage against the direct-fit
+   inputs at the reported temperatures, including below 298.15 K. Report
+   the exact selected shape and review the low-temperature and near-melting
+   residuals before selecting a final form. Check export support and repeat
+   the Bigdeli comparisons on the reloaded candidate.
 3. Use the [two-state liquid candidate](#liquid-model-selection) over
    the measured stable-liquid interval. Evaluate McDonald's liquid drops
    as \(H_\mathrm{liq}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Use
