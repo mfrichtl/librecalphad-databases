@@ -53,6 +53,18 @@ as a disabled reaction record for explicit fusion review. Its heat
 appears again in the Table 2 integrated \(H/S\), which share the measured
 \(C_p\) and use solid Al at 300 K as the reference.
 
+The [McDonald ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/33f1885be0197970e14f56be926ecacfb9b8f1ef/source-data/McDonald1967-aluminum-drop-calorimetry.md)
+brings Al to **76 records: eight enabled and 68 disabled**. Table III adds
+16 FCC drops (365.8–920.8 K) and 10 liquid drops (941.4–1647.2 K), all
+relative to FCC Al at 298.15 K. These independent measurements are
+available for explicit enthalpy comparisons; generic ESPEI loading
+does not support their fixed-temperature reference. Keep the BN and TiB₂
+crucible assignments, the flagged last BN drop at 727.5 K, and the
+nominal pressure visible in reviews. The 933 K marker has no observed
+enthalpy. The liquid slope, smoothed curves, and extrapolated fusion gap
+from the same drops do not add independent observations. The empty
+TiB₂ crucible has separate specimen records under B–Ti.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -66,8 +78,8 @@ pure-endpoint normalization. Fit detached from these interfaces.
 | Priority | Source | Use and independence check |
 |---|---|---|
 | 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the three source lineages. Schmidt reaches the solid-side melting limit. |
-| 1 — solid enthalpy check | [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Use original relative enthalpy for an independent check of the direct \(C_p\) fit, especially near melting. Preserve IPTS-68 and the source's reference temperature. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
-| 1 — liquid and fusion | [McDonald (1967)](https://doi.org/10.1021/je60032a037), 366–1647 K across both phases; Schmidt–Vollmer–Kohlhaas (1970) | Recover McDonald's drop-enthalpy rows, fusion reduction, and crucible-reaction treatment; check the liquid slope and fusion jump against Schmidt's direct calorimetry. Compare the liquid \(C_p\) values as reported, keeping the anomalies and shared calibration visible. The integrated Schmidt enthalpies cannot serve as an independent holdout for the same \(C_p\) and fusion values. |
+| 1 — solid enthalpy check | McDonald Table III; [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Check the direct \(C_p\) fit against McDonald's FCC increments \(H_\mathrm{FCC}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Recover Ditmars's original enthalpies for a second check, preserving IPTS-68 and the original reference. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
+| 1 — liquid and fusion | McDonald Table III; Schmidt–Vollmer–Kohlhaas (1970), Tables 1–2 | Check a constant liquid \(C_p\) against McDonald's liquid increments referenced to FCC Al at 298.15 K and compare against Schmidt's reported liquid \(C_p\). Use Schmidt's measured fusion heat as separate evidence. McDonald's extrapolated 933 K gap shares the drops; Schmidt's integrated enthalpies share its \(C_p\) and fusion value. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Open Fig. 3 has the authors' pulse-heating markers, distinct from fit lines and literature markers. The liquid \(C_p\) and reported fusion jump come from the same series. Preserve 2.3 bar and the fixed-point pyrometry calibration; do not treat the plateau as an independent melt-temperature observation. |
 | 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027) | Separate Phillips's normal and superconducting branches. Use Giauque–Meads as a second low-temperature source and note the overlap with JANAF's evaluation. |
 
@@ -77,9 +89,9 @@ workbook](https://doi.org/10.18126/to2p-lmot) is a useful crosswalk for
 McDonald, Downie–Martin and Schmidt. Check each series against the
 original pages; their rescaled uncertainties and molecular simulations are
 not extra measurements. The workbook listing routes downloads through
-Globus. The Ditmars and McDonald primary tables still need recovery.
-Schmidt's apparatus reference is identified, but the full paper is still
-needed to check thermometry, atmosphere and crucible addenda.
+Globus. Ditmars's primary enthalpy table still needs recovery.
+The apparatus references for Schmidt and McDonald are identified;
+thermometry and calibration details still need verification.
 
 Use the [Bigdeli FCC baseline](#required-bigdeli-fcc-benchmark) for new Al
 fits. Retain [JANAF](https://janaf.nist.gov/tables/Al-index.html) (Al-002 crystal,
@@ -158,10 +170,12 @@ python librecalphad_databases/LC-steels_validation/AL/bigdeli_baseline.py \
    Check export support before selecting a final form; native `THETA`
    represents Einstein, and the existing generic exporter rejects Debye.
 3. Test a constant liquid \(C_p\) over the measured stable-liquid interval
-   before adding a slope. If measurements are reported as enthalpy,
-   check the constant-\(C_p\) prediction as a linear same-phase enthalpy
-   increment. Do not manufacture point `CPM` rows by differentiating a
-   published regression. Jointly check the separate fusion constraints
+   before adding a slope to \(C_p(T)\). Evaluate McDonald's liquid
+   observations as \(H_\mathrm{liq}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\).
+   Use within-liquid differences as a slope diagnostic, without counting
+   the same drops twice. Keep Leitner as a whole-source holdout.
+   Do not manufacture point `CPM` rows by differentiating a published
+   regression. Jointly check the separate fusion constraints
    \(G_\mathrm{liq}(T_m)=G_\mathrm{fcc}(T_m)\) and
    \(H_\mathrm{liq}(T_m)-H_\mathrm{fcc}(T_m)=\Delta H_\mathrm{fus}\),
    using the [ITS-90 Al fixed point](https://srdata.nist.gov/its90/tables/table_iii.html)
