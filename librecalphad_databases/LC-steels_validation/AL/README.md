@@ -123,7 +123,7 @@ pure-endpoint normalization. Fit detached from these interfaces.
 |---|---|---|
 | 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027), single-crystal calorimetry; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the four source lineages and the original temperature scales. Schmidt reaches the solid-side melting limit. |
 | 1 — solid enthalpy check | McDonald Table III; Ditmars–Plint–Shukla Table II | Check the direct \(C_p\) fit against two independent whole-source holdouts. Evaluate \(H_\mathrm{FCC}(T,P)-H_\mathrm{FCC}(T_\mathrm{ref},P)\) at each source's reported temperatures, with \(T_\mathrm{ref}=298.15\) K for McDonald and \(273.15\) K for Ditmars. Keep both observations and metrics separate; a same-reference reader needs one selection per zero. |
-| 1 — liquid and fusion | McDonald Table III; Schmidt–Vollmer–Kohlhaas (1970), Tables 1–2 | Check a constant liquid \(C_p\) against McDonald's liquid increments referenced to FCC Al at 298.15 K and compare against Schmidt's reported liquid \(C_p\). Use Schmidt's measured fusion heat as separate evidence. McDonald's extrapolated 933 K gap shares the drops; Schmidt's integrated enthalpies share its \(C_p\) and fusion value. |
+| 1 — liquid and fusion | McDonald Table III; Schmidt–Vollmer–Kohlhaas (1970), Tables 1–2 | Fit the [two-state liquid model](#liquid-model-selection) using McDonald's liquid increments referenced to FCC Al at 298.15 K and Schmidt's measured fusion heat. Compare independently against Schmidt's reported liquid \(C_p\). McDonald's extrapolated 933 K gap shares the drops; Schmidt's integrated enthalpies share its \(C_p\) and fusion value. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Check the unobscured Fig. 3 `DH` markers against \(H_\mathrm{LIQUID}(T,P)-H_\mathrm{FCC}(T_\mathrm{room},P)\) at 2.3 bar. Only one unobscured marker is above 1165 K; show that coverage limit when judging curvature. The melting plateau calibrates the pyrometer and does not independently determine \(T_m\). |
 | 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Kok–Keesom (1937)](https://doi.org/10.1016/S0031-8914%2837%2980153-6) | Recover the original low-temperature rows and separate normal and superconducting branches. Trace reuse in evaluated comparisons and distinguish derived coefficients from independent observations. |
 
@@ -199,6 +199,69 @@ python librecalphad_databases/LC-steels_validation/AL/bigdeli_baseline.py \
   The baseline supplies no liquid or pressure dependence and no
   independent melt temperature, fusion enthalpy, or molar volume.
 
+## Liquid model selection
+
+Use the equal-degeneracy two-state model for the pure-Al `LIQUID`
+endmember. This follows the liquid-amorphous parameterization of
+[He et al. (2021), §3.2.1 and Table 4](https://doi.org/10.1016/j.calphad.2021.102250)
+and the form used for the existing Fe and C pure-liquid endpoints in
+[LC-steels](../../LC-steels-thermo.xml). The two states approximate
+vibrational motion in amorphous-like local environments and
+translational motion in liquid-like environments. Their changing
+populations contribute to \(C_p\) near and above melting. They are
+internal states of one phase; the model does not assert a separate
+equilibrium amorphous phase or measured undercooled Al behavior.
+
+Use the following form for a constrained candidate:
+
+\[
+\begin{aligned}
+G_\mathrm{LIQUID}(T) &=
+G_\mathrm{Einstein}(T;\theta_E) - \tfrac12\gamma T^2
++ h_0-Ts_0 -RT\ln\!\left[1+\exp\!\left(-\frac{\Delta G_d(T)}{RT}\right)\right],\\
+G_\mathrm{Einstein}(T;\theta_E)&=
+\tfrac32 R\theta_E +3RT\ln\!\left[1-\exp(-\theta_E/T)\right],\\
+\Delta G_d(T)&=A-BT+C\,T\ln(T/1\,\mathrm K).
+\end{aligned}
+\]
+
+Here \(T\) and \(\theta_E\) are in kelvin, \(G_\mathrm{LIQUID}\),
+\(\Delta G_d\), \(A\), and \(h_0\) are in J/mol Al, \(R,B,C,s_0\)
+are in J/(mol Al·K), and \(\gamma\) is in J/(mol Al·K²).
+\(\Delta G_d\) is \(G_\mathrm{liquid\text{-}like}-G_\mathrm{amorphous\text{-}like}\).
+\(\theta_E\) sets an effective vibrational baseline, and \(\gamma T\)
+approximates electronic \(C_p\) in the measured liquid range. \(A\)
+sets the zero-temperature gap in the model, \(B\) sets its linear
+entropy term, and \(C\) controls the difference between the two states'
+heat capacities (\(\Delta C_p=-C\)). The total liquid \(C_p\) is
+\(-T\,\partial^2 G_\mathrm{LIQUID}/\partial T^2\) at fixed pressure.
+Fit and review the liquid response over the measured stable-liquid
+range, with the FCC–liquid crossing checked separately.
+
+Archive the He et al. model and any adopted coefficients as verified
+comparison or fixed-input records in `ESPEI-datasets` before numerical
+use. With the FCC candidate fixed, compare the published two-state shape
+with a trial that releases only \(A\), keeping \(\theta_E,\gamma,B,C\)
+fixed initially. He et al. used \(B=R\), the communal entropy; treat
+that as a model choice, not an independently measured state entropy.
+Use McDonald's enthalpy slope and independent Cp checks to judge
+whether a change to the state population is supported before freeing
+another coefficient. Set \(h_0,s_0\) in the declared FCC reference with
+the fusion and melting constraints; they do not modify \(C_p\). Do
+not carry over He et al.'s affine terms into this calibration or infer
+the glass entropy from the stable-liquid data. A constant-\(C_p\) curve
+is a diagnostic comparator only.
+
+For detached unary CEF review, use a compatible all-fixed Cp review
+bundle for the selected liquid coefficients. The
+[nonstable unary baseline workflow](../../../docs/nonstable-unary-baselines.md)
+then transfers \(\Delta G_d\) once via native `GD`.
+For a later SUBG review, follow the existing Fe/C convention of
+including the full unary Gibbs energy once in the pure `MQMG` endpoint.
+Verify \(G/H/S/C_p\) parity on a declared mole-of-Al basis before and
+after XML reload, including the melting neighborhood. Successful
+unary `GD` evaluation alone does not establish SUBG parity.
+
 ## Fit entry criteria
 
 1. Archive and validate the original selected rows and comparison anchors
@@ -218,13 +281,14 @@ python librecalphad_databases/LC-steels_validation/AL/bigdeli_baseline.py \
    excess near melting alone cannot distinguish anharmonicity and vacancies.
    Check export support before selecting a final form; native `THETA`
    represents Einstein, and the existing generic exporter rejects Debye.
-3. Test a constant liquid \(C_p\) over the measured stable-liquid interval
-   before adding a slope to \(C_p(T)\). Evaluate McDonald's liquid
-   observations as \(H_\mathrm{liq}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\).
-   Use within-liquid differences as a slope diagnostic, without counting
-   the same drops twice. Keep Leitner as a whole-source holdout.
-   Do not manufacture point `CPM` rows by differentiating a published
-   regression. Jointly check the separate fusion constraints
+3. Use the [two-state liquid candidate](#liquid-model-selection) over
+   the measured stable-liquid interval. Evaluate McDonald's liquid drops
+   as \(H_\mathrm{liq}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Use
+   within-liquid differences as a slope diagnostic, without counting
+   the same drops twice. Use Schmidt \(C_p\) for comparison and keep
+   Leitner as a whole-source holdout. Do not manufacture point `CPM`
+   rows by differentiating a published regression. Jointly check the
+   separate fusion constraints
    \(G_\mathrm{liq}(T_m)=G_\mathrm{fcc}(T_m)\) and
    \(H_\mathrm{liq}(T_m)-H_\mathrm{fcc}(T_m)=\Delta H_\mathrm{fus}\),
    using the [ITS-90 Al fixed point](https://srdata.nist.gov/its90/tables/table_iii.html)
