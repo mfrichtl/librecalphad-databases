@@ -18,6 +18,13 @@ are included** through the ESPEI loader.
 | 7 evaluated FCC records | Five Stott–West positron/structure records and two Kraftmakher vacancy evaluations. Use for a later vacancy-source crosswalk. They provide neither a bulk \(C_p(T)\) series nor an independently constrained explicit vacancy model. |
 | 6 Lu et al. (2005) FCC volume records | One series of five Cornish–Burke `VM` points replotted by Lu, two handbook expansivity series, two printed expansion series, and one assessed `V0`/expansivity parameter set. All comparison-only; Fig. 3(c)'s ordinate still needs review. No liquid-volume observations are archived here. |
 
+The [Wagman phase review](https://github.com/mfrichtl/ESPEI-datasets/blob/4a31d4711a3a9455d7f69097f2d3db70ec0eb01f/source-data/Wagman1968.md#crystalline-aluminum)
+maps the five records from the elemental `c` row to stable `FCC_A1`
+(`AL:VA` on 1:1 sites) at nominal ambient pressure. All five remain
+disabled for fitting. The `DH` increment uses FCC Al at **0 K** as its
+reference; the paper's `c` denotes a crystalline state and does not
+identify a single-crystal specimen.
+
 The [Downie–Martin ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/1adfa27c347dae435ac877b8d6ddd6ecd8a78d27/source-data/DownieMartin1980-low-temperature-calorimetry.md)
 brings the inventory to **48 records: one enabled series and 47 disabled
 records**. The [enabled Table 1 series](https://github.com/mfrichtl/ESPEI-datasets/blob/1adfa27c347dae435ac877b8d6ddd6ecd8a78d27/datasets/1-unary/Al/non-equilibrium-thermochemical/FCC_A1/CPM/AL-CPM-FCC_A1-DownieMartin1980-table-1.json)
