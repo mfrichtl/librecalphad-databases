@@ -86,6 +86,18 @@ gap and liquid slope reuse the same trace. Fig. 1 adds 224 density-to-`VM`
 conversions in three disabled volume-comparison records, retaining
 230000 Pa for pulse heating and 85000 Pa for electromagnetic levitation.
 
+The [Giauque–Meads ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/6799dae6fc0fbba0319f6691d4b7a49f8214a682/source-data/GiauqueMeads1941-low-temperature-calorimetry.md)
+brings Al to **90 records: 12 enabled and 78 disabled**. Table I adds
+66 single-crystal FCC `CPM` observations at 15.29–301.60 K on the
+authors' scale (0 °C = 273.10 K). These are reported average
+temperatures; the heating-interval endpoints are unavailable.
+Direct-fit preparation retains all **337 eligible FCC observations** from
+the four primary sources, including **229 below 298.15 K**. This is the
+available pool for source selection. The six disabled Table III records
+reuse Table I, with the FCC `DH` increment referenced to 0 K.
+NBS Report 6484 confirms that its evaluation uses Giauque–Meads and
+Kok–Keesom. Wagman's exact input lineage remains unresolved.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -98,11 +110,11 @@ pure-endpoint normalization. Fit detached from these interfaces.
 
 | Priority | Source | Use and independence check |
 |---|---|---|
-| 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the three source lineages. Schmidt reaches the solid-side melting limit. |
+| 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027), single-crystal calorimetry; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the four source lineages and the original temperature scales. Schmidt reaches the solid-side melting limit. |
 | 1 — solid enthalpy check | McDonald Table III; [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Check the direct \(C_p\) fit against McDonald's FCC increments \(H_\mathrm{FCC}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Recover Ditmars's original enthalpies for a second check, preserving IPTS-68 and the original reference. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
 | 1 — liquid and fusion | McDonald Table III; Schmidt–Vollmer–Kohlhaas (1970), Tables 1–2 | Check a constant liquid \(C_p\) against McDonald's liquid increments referenced to FCC Al at 298.15 K and compare against Schmidt's reported liquid \(C_p\). Use Schmidt's measured fusion heat as separate evidence. McDonald's extrapolated 933 K gap shares the drops; Schmidt's integrated enthalpies share its \(C_p\) and fusion value. |
 | 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Check the unobscured Fig. 3 `DH` markers against \(H_\mathrm{LIQUID}(T,P)-H_\mathrm{FCC}(T_\mathrm{room},P)\) at 2.3 bar. Only one unobscured marker is above 1165 K; show that coverage limit when judging curvature. The melting plateau calibrates the pyrometer and does not independently determine \(T_m\). |
-| 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027) | Separate Phillips's normal and superconducting branches. Use Giauque–Meads as a second low-temperature source and note the overlap with JANAF's evaluation. |
+| 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Kok–Keesom (1937)](https://doi.org/10.1016/S0031-8914%2837%2980153-6) | Recover the original low-temperature rows and separate normal and superconducting branches. Trace reuse in evaluated comparisons and distinguish derived coefficients from independent observations. |
 
 The [Al source checklist](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/future-sources/Al.md)
 tracks access, source lineage, and secondary leads. The [Gabriel et al.
