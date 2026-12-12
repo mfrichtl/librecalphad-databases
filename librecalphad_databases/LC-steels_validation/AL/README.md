@@ -74,6 +74,18 @@ enthalpy. The liquid slope, smoothed curves, and extrapolated fusion gap
 from the same drops do not add independent observations. The empty
 TiB₂ crucible has separate specimen records under B–Ti.
 
+The [Leitner ingestion](https://github.com/mfrichtl/ESPEI-datasets/blob/e6a55cb4a7e0095cc2a9993d5365b78393b710cc/source-data/Leitner2017-liquid-aluminum.md)
+brings Al to **83 records: 11 enabled and 72 disabled**. Fig. 3 supplies
+19 unobscured liquid `DH` markers (1102.0–1439.8 K) at 230000 Pa, with
+room-temperature FCC Al as the original zero. The exact starting
+temperature is unreported; 298.15 K is nominal for comparison. All
+Leitner records are held out of the thermochemistry fit. The 86
+additional liquid circles whose centers are crossed by the fitted line
+are disabled for explicit sensitivity review; the published fusion
+gap and liquid slope reuse the same trace. Fig. 1 adds 224 density-to-`VM`
+conversions in three disabled volume-comparison records, retaining
+230000 Pa for pulse heating and 85000 Pa for electromagnetic levitation.
+
 The [live LC-steels XML](../../LC-steels-thermo.xml), generation seeds,
 validation catalog, and companion `LCRefstates.json`/`LCSERparams.json`
 have no Al reference. The live FCC phase has `FE,VA:C,VA` on 1:1 sites;
@@ -89,7 +101,7 @@ pure-endpoint normalization. Fit detached from these interfaces.
 | 1 — direct FCC \(C_p\) | Downie–Martin (1980), adiabatic; [Takahashi–Azumi–Sekine (1989)](https://doi.org/10.1016/0040-6031(89)87016-9), laser flash; [Schmidt–Vollmer–Kohlhaas (1970)](https://doi.org/10.1515/zna-1970-8-914), continuous quasi-adiabatic | Compare over shared temperature coverage, retaining the three source lineages. Schmidt reaches the solid-side melting limit. |
 | 1 — solid enthalpy check | McDonald Table III; [Ditmars–Plint–Shukla (1985)](https://doi.org/10.1007/BF00508893), 273–929 K | Check the direct \(C_p\) fit against McDonald's FCC increments \(H_\mathrm{FCC}(T)-H_\mathrm{FCC}(298.15\,\mathrm K)\). Recover Ditmars's original enthalpies for a second check, preserving IPTS-68 and the original reference. Its differentiated and spliced \(C_p\) is dependent on the enthalpy and older low-temperature measurements. |
 | 1 — liquid and fusion | McDonald Table III; Schmidt–Vollmer–Kohlhaas (1970), Tables 1–2 | Check a constant liquid \(C_p\) against McDonald's liquid increments referenced to FCC Al at 298.15 K and compare against Schmidt's reported liquid \(C_p\). Use Schmidt's measured fusion heat as separate evidence. McDonald's extrapolated 933 K gap shares the drops; Schmidt's integrated enthalpies share its \(C_p\) and fusion value. |
-| 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Open Fig. 3 has the authors' pulse-heating markers, distinct from fit lines and literature markers. The liquid \(C_p\) and reported fusion jump come from the same series. Preserve 2.3 bar and the fixed-point pyrometry calibration; do not treat the plateau as an independent melt-temperature observation. |
+| 2 — modern liquid holdout | [Leitner et al. (2017)](https://doi.org/10.1007/s11661-017-4053-6) and [erratum](https://doi.org/10.1007/s11661-017-4091-0) | Check the unobscured Fig. 3 `DH` markers against \(H_\mathrm{LIQUID}(T,P)-H_\mathrm{FCC}(T_\mathrm{room},P)\) at 2.3 bar. Only one unobscured marker is above 1165 K; show that coverage limit when judging curvature. The melting plateau calibrates the pyrometer and does not independently determine \(T_m\). |
 | 2 — low-temperature physics | [Phillips (1959)](https://doi.org/10.1103/PhysRev.114.676) and [Giauque–Meads (1941)](https://doi.org/10.1021/ja01852a027) | Separate Phillips's normal and superconducting branches. Use Giauque–Meads as a second low-temperature source and note the overlap with JANAF's evaluation. |
 
 The [Al source checklist](https://github.com/mfrichtl/ESPEI-datasets/blob/master/source-data/future-sources/Al.md)
