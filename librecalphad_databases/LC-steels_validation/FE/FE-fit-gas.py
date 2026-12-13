@@ -151,11 +151,14 @@ def replace_gas_reference(installed, expression):
     if "GGASFE" not in installed.symbols or len(consumers) != 1:
         raise ValueError("Expected one installed GGASFE symbol and one consumer.")
     [consumer] = consumers
+    constituents = set(installed.phases["GAS"].constituents[0])
     if (consumer["phase_name"] != "GAS" or consumer["parameter_type"] != "G"
             or consumer["parameter_order"] != 0
             or consumer["constituent_array"] != ((v.Species("FE"),),)
             or installed.phases["GAS"].sublattices != (1.,)
-            or set(installed.phases["GAS"].constituents[0]) != {v.Species("C"), v.Species("FE")}
+            or not {v.Species("C"), v.Species("FE")} <= constituents <= {
+                v.Species("AL"), v.Species("C"), v.Species("FE"),
+            }
             or any(symbol in expr.free_symbols for name, expr in installed.symbols.items()
                    if name != "GGASFE")):
         raise ValueError("Unexpected GGASFE consumer or GAS phase layout.")

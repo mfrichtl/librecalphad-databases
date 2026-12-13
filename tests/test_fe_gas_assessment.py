@@ -56,7 +56,7 @@ def test_fixed_cp_and_reference_agree_with_independent_two_level_partition(gas):
         gas.partition_properties([0.], block, r)
 
 
-def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, tmp_path):
+def test_detached_export_removes_gas_gd_and_preserves_other_references(gas, tmp_path):
     source = load_database("LC-steels-thermo.xml")
     r = float(v.R)
     block = {"theta_K": [0., 600., 10000.], "degeneracy": [9, 7, 11], "T_ref_K": 298.15}
@@ -74,7 +74,8 @@ def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, 
     assert len(source.search(gas.gas_gd())) == len(installed_gaps) + 1
     assert not working.search(gas.gas_gd())
     assert source.symbols["GGASFE"] == original_symbol
-    assert source.symbols["GGASC"] == working.symbols["GGASC"]
+    for name in ("GGASC", "GGASAL"):
+        assert source.symbols[name] == working.symbols[name]
     liquid = where("phase_name") == "LIQUID"
     assert source.search(liquid) == working.search(liquid)
     path = tmp_path / "test.xml"
@@ -86,8 +87,10 @@ def test_detached_export_removes_gas_gd_and_preserves_carbon_and_condensed(gas, 
     np.testing.assert_allclose(fe, gas.partition_properties(t, block, r, 410000., 149.),
                                atol=2e-8, rtol=1e-12)
     carbon = gas.evaluate(exported, "GAS", ["C"], t, [[1.]])
-    original_carbon = gas.evaluate(load_database("LC-steels-thermo.xml"), "GAS", ["C"], t, [[1.]])
-    np.testing.assert_allclose(carbon, original_carbon, atol=1e-9, rtol=0)
+    installed = load_database("LC-steels-thermo.xml")
+    for element in ("C", "AL"):
+        before, after = (gas.evaluate(db, "GAS", [element], t, [[1.]]) for db in (installed, exported))
+        np.testing.assert_allclose(before, after, atol=1e-9, rtol=0)
     assert max(gas.check_mixed_gas(exported, t, fe, carbon, r).values()) < 2e-8
 
 

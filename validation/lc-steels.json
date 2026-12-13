@@ -18,7 +18,11 @@
     "liquid-c": {"phase": "LIQUID", "components": ["C", "VA"], "sublattices": [{"CCVAVA": 1}]},
     "fcc-ridley-5959": {"phase": "FCC_A1", "components": ["C", "FE", "VA"], "sublattices": [{"FE": 1, "VA": 0}, {"C": 0.055043012487633915, "VA": 0.9449569875123661}]},
     "liquid-jimbo-1.91wtC": {"phase": "LIQUID", "components": ["C", "FE", "VA"], "sublattices": [{"CCVAVA": 0.0017985350224241678, "CFEVAVA": 0.17714612684004594, "FEFEVAVA": 0.82105533813753}]},
-    "cementite": {"phase": "CEMENTITE_D011", "components": ["C", "FE"], "sublattices": [{"FE": 1}, {"C": 1}]}
+    "cementite": {"phase": "CEMENTITE_D011", "components": ["C", "FE"], "sublattices": [{"FE": 1}, {"C": 1}]},
+    "fcc-al": {"phase": "FCC_A1", "components": ["AL", "VA"], "sublattices": [{"AL": 1, "VA": 0}, {"VA": 1}]},
+    "fcc-al-c": {"phase": "FCC_A1", "components": ["AL", "C", "VA"], "sublattices": [{"AL": 1, "VA": 0}, {"C": 1, "VA": 0}]},
+    "liquid-al": {"phase": "LIQUID", "components": ["AL", "VA"], "sublattices": [{"ALALVAVA": 1}]},
+    "gas-al": {"phase": "GAS", "components": ["AL"], "sublattices": [{"AL": 1}]}
   },
   "checks": {
     "carbon gas formation enthalpy": {
@@ -205,6 +209,61 @@
       "source": "LC-steels_validation/C/README.md#installed-liquid-reference; installed pairwise crossing bracket",
       "property": "GM", "T": 4795.06, "P": 101325, "terms": {"liquid-c": 1, "graphite": -1},
       "below": 0.0
+    },
+    "Al FCC cryogenic Cp at the first fit temperature": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; selected dilation model prediction",
+      "property": "CPM", "T": 7.152, "P": 100000, "terms": {"fcc-al": 1},
+      "expected": 0.01664699118865, "atol": 1e-8
+    },
+    "Al FCC room-temperature enthalpy zero": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; common Gibbs enthalpy convention",
+      "property": "HM", "T": 298.15, "P": 100000, "terms": {"fcc-al": 1},
+      "expected": 0.0, "atol": 1e-7
+    },
+    "Al FCC room-temperature entropy": {
+      "source": "ESPEI-datasets: datasets/1-unary/Al/non-equilibrium-thermochemical/FCC_A1/SM/AL-SM-FCC_A1-CODATA1989.json",
+      "property": "SM", "T": 298.15, "P": 100000, "terms": {"fcc-al": 1},
+      "expected": 28.3, "atol": 1e-8
+    },
+    "Al FCC Cp at the dilation cutoff": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; selected dilation model prediction",
+      "property": "CPM", "T": 933.25, "P": 101325, "terms": {"fcc-al": 1},
+      "expected": 31.74895296148124, "atol": 1e-7
+    },
+    "FCC Al:C site-weighted Gibbs initializer": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; equal site ratios, two occupied atoms per formula unit",
+      "property": "GM", "T": 500.0, "P": 101325, "terms": {"fcc-al-c": 1, "fcc-al": -0.5, "graphite": -0.5},
+      "expected": 0.0, "atol": 1e-7
+    },
+    "Al liquid above FCC Gibbs below melting": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; selected crossing bracket",
+      "property": "GM", "T": 933.46, "P": 101325, "terms": {"liquid-al": 1, "fcc-al": -1},
+      "above": 0.0
+    },
+    "Al melting Gibbs crossing": {
+      "source": "ESPEI-datasets: datasets/1-unary/Al/evaluated/AL-FREEZING_T-FCC_A1-LIQUID-BIPM-ITS90.json; imposed crossing",
+      "property": "GM", "T": 933.473, "P": 101325, "terms": {"liquid-al": 1, "fcc-al": -1},
+      "expected": 0.0, "atol": 1e-6
+    },
+    "Al liquid below FCC Gibbs above melting": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; selected crossing bracket",
+      "property": "GM", "T": 933.49, "P": 101325, "terms": {"liquid-al": 1, "fcc-al": -1},
+      "below": 0.0
+    },
+    "Al liquid enthalpy of fusion at Schmidt temperature": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; selected published-gap model prediction",
+      "property": "HM", "T": 933.25, "P": 101325, "terms": {"liquid-al": 1, "fcc-al": -1},
+      "expected": 10858.18209723249, "atol": 1e-6
+    },
+    "Al gas atomization enthalpy at 1 bar": {
+      "source": "ESPEI-datasets: datasets/1-unary/Al/non-equilibrium-thermochemical/GAS/HM_FORM/AL-HM_FORM-GAS-CODATA1989.json",
+      "property": "HM", "T": 298.15, "P": 100000, "terms": {"gas-al": 1, "fcc-al": -1},
+      "expected": 330000.0, "atol": 1e-6
+    },
+    "Al gas entropy at 1 bar": {
+      "source": "LC-steels_validation/AL/README.md#installed-aluminum; selected neutral Al I partition sum prediction",
+      "property": "SM", "T": 298.15, "P": 100000, "terms": {"gas-al": 1},
+      "expected": 164.55510849316013, "atol": 1e-8
     }
   }
 }

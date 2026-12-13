@@ -181,6 +181,227 @@ Benchmark the eventual reloaded fit against both SGTE and
 [He et al. (2021)](https://doi.org/10.1016/j.calphad.2021.102250) over
 their stated ranges, with matched Gibbs reference conventions.
 
+## Installed aluminum
+
+[LC-steels](../../LC-steels-thermo.xml) uses the unchanged **FCC dilation,
+published-gap liquid, and neutral Al I gas** cases from `al-joint-energy-001`.
+The transfer performed no optimization or reweighting. The FCC `AL:VA`
+and gas `AL` terms come from LCRefState. The liquid `AL:VA` pair carries
+the complete CEF unary energy once in SUBG `MQMG`. The detached CEF check
+used one `THETA` and one `GD`; the companion `AL-LIQUID` registry entry
+contains only the electronic and affine terms.
+
+The new `FCC_A1,AL:C` endmember is a site-weighted initializer:
+
+$$
+G^{\mathrm{FCC}}_{\mathrm{AL:C}}
+  = n_{\mathrm{metal}}G_{\mathrm{HSER,Al}}
+    + n_{\mathrm{interstitial}}G_{\mathrm{HSER,C}},\qquad
+n_{\mathrm{metal}}=n_{\mathrm{interstitial}}=1 .
+$$
+
+This is J per mole of formula units; pycalphad divides by two at the
+occupied `AL:C` endpoint for J per mole of atoms. `FCC_A1,AL:VA` has one
+occupied site per formula unit. Al enters the metal sublattice in FCC,
+the cation sublattice in SUBG liquid, and the atomic gas sublattice.
+Pure Al liquid has unit stoichiometric factor and the neutral Al–Al,
+Al–C and Al–Fe liquid quadruplets use coordination six. These are
+initialization choices; Al-containing alloy equilibria, vacancy
+energetics and interactions involving Al have not been assessed. The
+separate Al volume review remains separate. The installation has no
+condensed Al pressure term, Al in BCC/HCP, or additional gas species.
+
+### Equations and reference conventions
+
+With \(T\) in kelvin, \(R=8.3145\) J/(mol·K), and the unary basis of
+one mole of Al atoms, the parent FCC model uses
+
+$$
+\begin{aligned}
+C_v &= 3R\left[w\frac{T^3}{(T^2+\theta_A^2)^{3/2}}
+             +(1-w)\frac{x^2e^{-x}}{(1-e^{-x})^2}\right]+\gamma_e T,
+& x &= \theta_E/T, \\
+D_S &= T V_m B_S \alpha_V^2,
+& C_p &= C_v+\frac{2D_S}{1+\sqrt{1+4D_S/C_v}},\\
+G(T)&=\int_{T_r}^{T}C_p(u)\,du
+       -T\left[S_r+\int_{T_r}^{T}\frac{C_p(u)}{u}\,du\right],
+& (T_r,S_r)&=(298.15\,\mathrm K,\ 28.3\,\mathrm{J/(mol\,K)}).
+\end{aligned}
+$$
+
+The fixed parameters are \(\theta_A=84.71546872986514\) K,
+\(\theta_E=238.70316149382873\) K, \(w=0.6291614066627051\),
+and \(\gamma_e=0.0010212466104680513\) J/(mol·K²).
+The original dilation inputs \(V_m,B_S,\alpha_V\) are in m³/mol, Pa,
+and K⁻¹; see the [dilation construction](fcc-model-selection.md#thermal-expansion-correction-supported-range).
+They continue to define the selected \(C_p\) between 7.152 and 933.25 K.
+The XML uses a degree-eight interpolant of \(C_p/T\) through nine
+Chebyshev–Lobatto nodes on each source interval (subdivided to at most
+12 K). The interpolant has coefficients \(q_i\) in J/(mol·K²),
+on the local coordinate \(z=(T-a)/d\), \(d=b-a\). Bounds are
+lower-inclusive and upper-exclusive. The exact stored form is
+
+$$
+G(T)=H(a)-TS(a)-d^2\sum_{i=0}^{8}\frac{q_i z^{i+2}}{(i+1)(i+2)},
+\qquad
+S=-\frac{\partial G}{\partial T},\quad H=G+TS,\quad
+C_p=-T\frac{\partial^2 G}{\partial T^2}.
+$$
+
+Below \(T_l=7.152\) K, the export continues the analytic \(C_v\) and
+holds the leading low-temperature dilation scaling \(C_p-C_v\propto T^7\).
+With \(r=\sqrt{T^2+\theta_A^2}\) and
+\(\delta_l=C_p(T_l)-C_v(T_l)\), this gives
+
+$$
+\begin{aligned}
+G_{\mathrm{cold}}={}&h_0-Ts_0+
+  3Rw\left[2(r-\theta_A)-T\ln\frac{T+r}{\theta_A}\right]
+  +3R(1-w)T\ln(1-e^{-\theta_E/T})\\
+  &-\frac{\gamma_e T^2}{2}-\frac{\delta_l T_l}{56}(T/T_l)^8.
+\end{aligned}
+$$
+
+The integration constants \(h_0,s_0\) match \(H,S\) at \(T_l\). Thus the
+SER metadata reports \(H(298.15)-H(0)=4523.9097\) J/mol from this
+continuation, separately from the zero of the installed \(H(298.15)\).
+Above \(T_u=933.25\) K, the constant-\(C_p\) expression already used up
+to melting is retained as a metastable numerical continuation to 10000 K:
+
+$$
+G_{\mathrm{hot}}=H(T_u)-T S(T_u)+C_p(T_u)
+     [T-T_u-T\ln(T/T_u)] .
+$$
+
+Only the portion through 933.473 K is supported by the joint-energy review.
+For the liquid and gas, the installed expressions at their reference
+pressure are
+
+$$
+\begin{aligned}
+G_E(T;\theta) &= \tfrac32 R\theta+3RT\ln(1-e^{-\theta/T}), \\
+\Delta G_d(T)&=13398-RT-0.16597\,T\ln(T/1\,\mathrm K),\\
+G_{\mathrm{liq}}(T)&=G_E(T;254\,\mathrm K)-\tfrac12\gamma T^2
+       +h_{\mathrm{liq}}-T s_{\mathrm{liq}}
+       -RT\ln[1+e^{-\Delta G_d/(RT)}],\\
+G_{\mathrm{gas}}^\circ(T)&=h_{\mathrm{gas}}
+ -RT\ln\!\left[
+     \left(\frac{2\pi m kT}{h^2}\right)^{3/2}\frac{kT}{P^\circ}
+     \sum_j (2J_j+1)e^{-hc\tilde\nu_j/(kT)}\right].
+\end{aligned}
+$$
+
+Here \(\gamma=0.0009\) J/(mol·K²),
+\(h_{\mathrm{liq}}=-14.974927682361958\) J/mol and
+\(s_{\mathrm{liq}}=3.9332313820534486\) J/(mol·K) are fixed from
+the parent; the linear coefficient multiplying \(T\ln(T/1\,\mathrm K)\)
+in the gap is in J/(mol·K). The gas uses \(P^\circ=100000\) Pa,
+\(h_{\mathrm{gas}}=323081.3342930935\) J/mol,
+the CIAAW 26.9815384 Da atomic mass \(m\), and the 114 validated NIST Al I
+levels \((\tilde\nu_j,J_j)\), with wavenumber expressed in m⁻¹.
+\(k,h,c\) are Boltzmann's constant, Planck's constant and the speed of
+light. Equal tabulated level energies share a Boltzmann factor with
+summed degeneracy. The registry's linear gas term encodes the
+translational normalization; no entropy offset was fitted. The fixed
+1-bar gas reference supplies no gas pressure correction.
+
+### Reload checks and the 1-bar comparisons
+
+The CEF native seed, its XML reload and the full LC-steels reload all
+reproduce the exact-temperature `G/H/S/Cp` checks from the energy parent.
+The largest FCC reload differences were \(3.8\times10^{-10}\) J/mol in
+\(G\) and \(3.7\times10^{-11}\) J/(mol·K) in \(C_p\), including the exact
+source and interpolation knots and probes on both sides. The 101325 Pa
+FCC–liquid crossing is **933.473 K**. Fusion at Schmidt's reported
+933.25 K is **10.8582 kJ/mol**, 0.1582 kJ/mol above the measured value.
+All pre-existing database parameters and reference symbols are unchanged.
+The Fe–C-only Gibbs expressions match exactly, and the 1771.16490 K
+peritectic and its three compositions reproduce the prior XML.
+
+Bigdeli Table 2 (`Al_II.TDB`, vacancy-subtracted) is primary;
+Table 1 (`Al_I.TDB`, bulk) is the companion. At 1 bar, both are evaluated
+with the fixed supplementary coefficients and
+
+$$
+G_{\mathrm{Bigdeli}}=G_E(T;\theta)+\sum_n c_n T^n+LT+MT\ln(T/1\,\mathrm K).
+$$
+
+The coefficient units are J/(mol·K\(^{n}\)) for \(c_n\) and J/(mol·K)
+for \(L,M\). The fixed coefficients below come from `source.supplement`
+in the [hash-verified JSON records](#required-bigdeli-fcc-benchmark).
+Unlisted coefficients are zero.
+
+| Published model and branch | Nonzero \(c_n\), in order of listed \(n\) | \(L\) | \(M\) |
+|---|---|---:|---:|
+| Table 2, lower (\(n=0,2,3,5\)) | −8135.07320349102, −0.001232482297838943, −8.337563488450832e−7, −3.315710803609382e−14 | 0 | 0 |
+| Table 2, upper (\(n=0,-5,-11\)) | −17360.23, −2.7415e17, 2.2173e35 | 78.483026 + 12.065 | −12.065 |
+| Table 1, lower (\(n=0,2,3,5\)) | −8204.58041223753, −0.002225654613758721, −3.705975801769394e−8, −2.846094745419754e−13 | 0 | 0 |
+| Table 1, upper (\(n=0,-5,-11\)) | −13613.757, −6.3359e16, 1.0865e34 | 56.52431 + 9.07440906698128 | −9.07440906698128 |
+
+Table 2 uses \(\theta=281\) K,
+with the upper branch starting at 1200 K; Table 1 uses 287 K, with
+the upper branch starting at 933.47 K. Both models stop before 6000 K.
+The reloaded comparison keeps the analytic extension below 298.15 K
+separately flagged. At the knots it preserves the source steps
+(Table 2: \(\Delta H=-36.36\) J/mol; Table 1: \(-3.343\) J/mol),
+and reports both Bigdeli continuations above the reviewed Al interval
+without scoring Al XML there. For
+absolute comparisons only, subtract the same \(H_{\rm Bigdeli}(298.15)\)
+from the benchmark \(G\) and \(H\); entropy and \(C_p\) stay on the
+source convention. Enthalpy increments retain each observation's
+reported reference temperature.
+
+| Comparison | Installed Al | Table 2 | Table 1 |
+|---|---:|---:|---:|
+| FCC \(C_p\) RMSE, 337 observations (J/(mol·K)) | 0.228 | 0.509 | 0.546 |
+| FCC \(C_p\) RMSE, 32 observations below 60 K (J/(mol·K)) | 0.056 | 0.558 | 0.602 |
+| FCC \(C_p\) at 933.25 K (J/(mol·K)) | 31.749 | 31.916 | 33.414 |
+| Independent Ditmars \(\Delta H\) RMSE (J/mol) | 69.6 | 35.0 | 49.2 |
+| McDonald solid \(\Delta H\) RMSE (J/mol) | 184.5 | 153.2 | 111.5 |
+
+### How to improve the fit
+
+1. Resolve the integrated near-melt solid discrepancy using independent
+   drop calorimetry and high-temperature \(C_p\). Hold Ditmars and
+   Kramer–Nölting out by source; require improvements in their combined
+   comparison and in fusion without losing the low-temperature advantage
+   or the melting constraint. Table 1's match to Schmidt's endpoint
+   alone does not resolve the discrepancy.
+2. Check the liquid's high-temperature enthalpy slope. The published
+   gap retains an independent Leitner enthalpy RMSE of about 844 J/mol.
+   Use whole-source pulse-heating and liquid \(C_p\) at overlapping
+   pressures to distinguish reference shifts from a temperature-dependent
+   shape error. Existing independent \(C_p\) coverage above about 1100 K
+   is sparse.
+3. Use species-resolved vapor pressure with independent calorimetry to
+   test the extrapolated liquid–gas crossing. The fixed neutral-gas
+   model gives 2765.73 K at 1 bar versus JANAF's 2790.812 K; this
+   difference is outside the reviewed liquid range and cannot by
+   itself distinguish errors in vapor speciation and liquid enthalpy.
+
+### Replay
+
+The local `al-installation-001` review bundle records source/candidate
+hashes, the prior XML and registry, CEF/native parity, and the raw and
+aligned Bigdeli comparisons. To replay into a new directory:
+
+```sh
+al=librecalphad_databases/LC-steels_validation/AL
+PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/stage_installation.py" \
+  --prior "$al/al-installation-001/prior.xml" \
+  --refstates ../librecalphad-refstates \
+  --energy-parent "$al/al-joint-energy-001" \
+  --fcc-parent "$al/al-fcc-dilation-cp-001" --cp-parent "$al/al-joint-cp-001" \
+  --output "$al/al-installation-replay"
+```
+
+The validated JSON source snapshots are in `al-joint-energy-001/inputs`;
+the primary and companion Bigdeli records have SHA-256
+`a04c31074d1fab2ddd3898ed65c76216ef93c4362c4d3acb6a4968e870ea394b`
+and `e6ae100ff795d413a4a72c1d42dc9d9c499cd2aaff620a0d29f6812be09594c3`,
+respectively. Run the [catalog](../../../docs/database-testing.md) against
+the prior XML; the installation passes all 48 rows.
+
 ## Required Bigdeli FCC benchmark
 
 Compare each new FCC Al candidate with [Bigdeli et al. (2019)](https://doi.org/10.1016/j.calphad.2019.02.008)
