@@ -591,7 +591,55 @@ residuals, and the manifest hashes the five input JSONs and outputs.
 The [thermal-expansion model review](fcc-model-selection.md#thermal-expansion-correction-supported-range)
 uses the Gerlich–Fisher adiabatic modulus and the Lu volume model to
 establish the conversion to \(B_T\) and its overlap, 298.15–925 K.
-The heat-capacity correction has not been fitted.
+The volume-only run did not fit heat capacity.
+
+## Detached joint Gibbs fit
+
+`al-joint-energy-001/report.html` calibrates the common Gibbs reference for
+FCC, two-state liquid, and neutral atomic gas. The FCC dilation candidate
+retains its exact \(C_p\) shape and supplies
+\(H_\mathrm{FCC}(298.15\,\mathrm K)=0\) and the CODATA entropy reference.
+The [archived ITS-90 fixed point](https://github.com/mfrichtl/ESPEI-datasets/blob/f41b12e/source-data/Al-energy-reference-inputs.md)
+imposes the FCC–liquid crossing at **933.473 K** and **101325 Pa**.
+The FCC model holds the last fitted \(C_p\) constant only over the final
+0.223 K to that crossing. Schmidt's fusion datum stays at its reported
+933.25 K. The gas uses the fixed 114-level Al I partition sum, the CIAAW
+atomic mass, and CODATA's 330 kJ/mol one-bar atomization anchor.
+
+| Diagnostic | Published gap | Fusion pinned | Cp-tuned gap |
+|---|---:|---:|---:|
+| McDonald liquid enthalpy RMSE (kJ/mol) | 0.809 | 0.938 | 1.190 |
+| McDonald within-liquid RMSE (kJ/mol) | 0.642 | 0.642 | 1.076 |
+| Schmidt fusion residual (J/mol) | +158 | 0 | +232 |
+| Schmidt liquid \(C_p\) RMSE (J/(mol·K)) | 1.466 | 1.466 | 0.523 |
+| Leitner holdout enthalpy RMSE (kJ/mol) | 0.844 | 1.001 | 1.099 |
+
+The published two-state gap gives the better enthalpy compromise.
+Its near-ambient liquid offsets are \(h_0=-14.975\) J/mol and
+\(s_0=3.93323\) J/(mol·K) in the equation above. The McDonald block
+uses an explicit 200 J/mol review scale with equal row weights within
+the block, and fusion uses the reported 100 J/mol scale. The
+within-liquid comparison cancels the offsets and reuses the same
+drops only as a diagnostic. Leitner uses its reported 2.3 bar and
+nominal room-temperature FCC reference; the comparison makes no
+condensed pressure correction. The 1-bar atomic liquid–gas crossing
+at 2765.73 K is an extrapolation past the 1647.2 K drop-calorimetry
+limit; the JANAF 2790.812 K evaluation is a comparison, not validation
+against independent vapor-pressure measurements.
+
+The report and its CSV files preserve the separate FCC enthalpy references,
+both required Bigdeli comparisons, and independent \(G/H/S/C_p\) identities
+and quadrature checks. This fit is detached numerical evidence; XML
+export and reload parity are separate review steps.
+
+```sh
+al=librecalphad_databases/LC-steels_validation/AL
+PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/fit_joint_energy.py" \
+  --datasets ../ESPEI-datasets \
+  --dilation-parent "$al/al-fcc-dilation-cp-001" \
+  --cp-parent "$al/al-joint-cp-001" \
+  --output-dir "$al/al-joint-energy-replay"
+```
 
 ## Fit entry criteria
 
@@ -615,12 +663,13 @@ The heat-capacity correction has not been fitted.
    which candidate used it for fitting, and keep Leitner as a whole-source
    holdout. Do not manufacture point `CPM`
    rows by differentiating a published regression. Jointly check the
-   separate fusion constraints
-   \(G_\mathrm{liq}(T_m)=G_\mathrm{fcc}(T_m)\) and
-   \(H_\mathrm{liq}(T_m)-H_\mathrm{fcc}(T_m)=\Delta H_\mathrm{fus}\),
-   using the [ITS-90 Al fixed point](https://srdata.nist.gov/its90/tables/table_iii.html)
-   (933.473 K at standard atmospheric pressure) and a verified calorimetric
-   fusion value. Same-phase enthalpy increments cannot fix affine offsets.
+    separate melting and fusion constraints: set
+    \(G_\mathrm{liq}(T_m)=G_\mathrm{fcc}(T_m)\) at the
+    [ITS-90 Al fixed point](https://www.bipm.org/kcdb/comparison?id=1298)
+    (933.473 K at standard atmospheric pressure), and compare the
+    predicted same-temperature enthalpy difference against the calorimetric
+    fusion value at its own reported temperature. Same-phase enthalpy
+    increments cannot fix affine offsets.
 4. Use the [LCRefState export workflow](../../../docs/unary-reference-state-export.md)
    after reviewing the candidate. Check positive-temperature \(G/H/S/C_p\)
    and the melting crossing on reloaded XML before any integration review.
