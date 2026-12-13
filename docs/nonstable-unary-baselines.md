@@ -151,30 +151,23 @@ thermochemical observations, reference mappings, scales, and weights for a
 separately authorized energy/entropy calibration. H/S and SER conventions,
 normalization, interphase/alloy effects, and scientific acceptance remain unresolved.
 
-### TODO: Improve the solid/melt transition
+### Chen–Sundman solid continuation
 
-Investigate and improve the fitted-versus-exported changeover as a separate
-scientific/code change. The unapproved FCC `fe-fcc-baseline-001` review found a
-Cp export discrepancy of approximately **1.436 J/(mol K) at 1811 K**, and
-**0.765 J/(mol K) at 1811.001 K**. These sampled differences are evidence of a
-parity problem, not an acceptance tolerance or proof of its cause.
+The unapproved `fe-fcc-baseline-001` used the retired melt recipe. It showed
+fitted/exported Cp differences of **1.436 J/(mol K) at 1811 K** and
+**0.765 J/(mol K) at 1811.001 K**. Those historical results do not establish
+parity or a tolerance for the current model.
 
-- Establish whether the intended changeover is a continuous continuation of one
-  phase's model or an actual solid/liquid phase transition. Declare the required
-  G/H/S matching or latent-heat behavior; do not assume Cp must be continuous or
-  introduce arbitrary smoothing.
-- Inventory symbolic, Einstein, magnetic, and two-state contributions on both
-  sides. Reconcile fitter melt masks with the native terms retained by pycalphad,
-  including temperature-dependent two-state Gibbs differences, gas constants,
-  normalization, and exact-boundary inclusion. Avoid omissions/double counting.
-- Recalculate melt-reference H/S constants from the complete solid model under
-  the declared convention. Preserve the selected Cp coefficients; do not use new
-  affine offsets to hide Cp-shape or export errors.
-- Add independent G/H/S/Cp checks immediately below, at, and above the boundary,
-  including derivative identities within each branch, isolated unary/compound
-  native fixtures, and XML round-trip coverage. Distinguish boundary behavior,
-  export parity, serialization preservation, and physical validity.
-- Review new disposable outputs before energy-offset calibration. Preserve the
-  existing objective, optimizer defaults, melting cutoff/synthetic targets,
-  completed bundles, and live inputs unless a separate change is authorized. Do
-  not automatically refit Cp, promote results, or reconcile SER/reference anchors.
+For a new review, use the [Chen–Sundman recipe](https://github.com/mfrichtl/librecalphad/blob/main/docs/candidate-fitting.md#chen-sundman-solid-continuation).
+It continues the same solid phase through a fixed join, matching Cp and its
+slope there and matching the total liquid reference Cp at a finite higher
+temperature. The Gibbs builder preserves the solid H and S through the join.
+If there is a two-state term, the staged registry stores its scalar Cp at the
+high anchor to verify the derived coefficients; the Gibbs difference is
+written only as native `GD`.
+
+Review G/H/S/Cp below, at, and above the join and at the high anchor after
+XML reload. Check the fitted and native normalization and the active magnetic
+hints. The continuation imposes no solid–liquid phase equilibrium or latent
+heat. A new detached candidate and review are required before calibrating a
+historical model under the current recipe.

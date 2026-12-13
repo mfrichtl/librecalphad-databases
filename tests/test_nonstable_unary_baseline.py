@@ -224,26 +224,28 @@ def test_staged_input_mutations_cannot_complete_a_bundle(baseline, resource):
     assert not (output / "manifest.json").exists()
 
 
-def test_full_native_models_and_melt_are_retained_without_parity_claim(baseline):
+def test_full_native_models_and_melt_match_xml_without_approval(baseline):
     config, output, models, _ = baseline
     models["einstein"] = {"theta": [300., "fix"]}
     models["xiong"] = {"beta": [0.7, "fix"], "p": [0.25, "fix"], "Tn": [67., "fix"]}
-    models["melt"] = {"T_melt": [1811., "fix"], "liquid_Cp": [46., "fix"],
-                      "a": [21., "fix"], "b": [3e20, "fix"], "c": [-2e40, "fix"],
-                      "solid_enthalpy": [-16500.], "solid_entropy": [-113.]}
-    save_models(config, models, "candidate-full")
+    models["melt"] = {"T_melt": [1811., "fix"], "T_high": [4000., "fix"],
+                      "liquid_Cp": [46., "fix"]}
+    candidate = save_models(config, models, "candidate-full")
     path = Path(config["seed_database"])
     db = Database(path)
     db.phases["FCC_A1"].model_hints.update({"ihj_magnetic_structure_factor": 0.25,
                                           "ihj_magnetic_afm_factor": 0})
     db.to_file(path, if_exists="overwrite")
-    config["grid"] = [66.999, 67., 67.001, 1000., 1810.999, 1811., 1811.001, 2000.]
+    config["grid"] = [66.999, 67., 67.001, 1000., 1810.999, 1811., 1811.001, 4000.]
     report = run_nonstable_unary_baseline(config, output)
     assert report["baseline_generation"]["native_parameter_types"] == ["BMAGN", "GD", "NT", "THETA"]
-    assert len(report["offset_resets"]) == 6
+    assert len(report["offset_resets"]) == 4
     assert report["ready_for_calibration"] is False
     assert "melting continuity" in report["not_checked"]
-    assert report["max_absolute_Cp_export_difference"] > 0
-    staged = json.loads((output / "baseline/models.json").read_text())
-    assert staged["melt"]["solid_enthalpy"] == [0., "fix"]
-    assert staged["melt"]["solid_entropy"] == [0., "fix"]
+    assert report["max_absolute_Cp_export_difference"] < 1e-8
+    staged = json.loads((output / "baseline/plugin/LCRefstates.json").read_text())["FE-FCC_A1"]
+    assert "two-state" not in staged
+    expected_anchor = independent(4000., float(v.R))["CPM"]
+    assert staged["melt"]["native_GD_Cp_at_T_high"][0] == pytest.approx(expected_anchor)
+    for name in ("A", "B", "C"):
+        assert staged["melt"][name] == [candidate.coefficients["melt"][name], "fix"]

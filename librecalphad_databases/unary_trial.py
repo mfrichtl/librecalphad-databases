@@ -74,6 +74,11 @@ def _export_models(snapshot, source_models, *, allow_two_state=False,
     # Check exact named coefficient coverage, not legacy instruction/cache layout.
     names = named_heat_capacity_coefficients(source_models)
     values = snapshot["coefficients"]
+    if "melt" in names:
+        from libreCalphad.models.heat_capacity import _MELT_COEFFICIENTS, _melt_inputs
+
+        _melt_inputs(source_models, fitting=True)
+        names["melt"].update(dict.fromkeys(_MELT_COEFFICIENTS))
     if set(names) != set(values) or any(
         set(names[k]) != set(values[k]) for k in names
     ):
@@ -86,8 +91,11 @@ def _export_models(snapshot, source_models, *, allow_two_state=False,
             raise NotImplementedError(
                 f"Trial export does not support {model!r}; no contribution was dropped."
             )
+        selected_names = source_models[model]
+        if model == "melt":
+            selected_names = (*selected_names, *_MELT_COEFFICIENTS)
         result[model] = {name: [coefficients[name], "fix"]
-                          for name in source_models[model] if name in coefficients}
+                         for name in selected_names if name in coefficients}
         if model == "two-state":
             from libreCalphad.models.twostate import bind_twostate_expression
 
@@ -122,7 +130,13 @@ def _stage(directory, models, registry, ser_bytes, plugin_bytes, spec):
         # The Gibbs difference belongs ONLY to native GD. Do not rely on a
         # particular plugin builder silently ignoring a two-state dictionary.
         residual = deepcopy(models)
-        residual.pop("two-state", None)
+        if residual.pop("two-state", None) is not None and "melt" in residual:
+            from libreCalphad.models.heat_capacity import _derive_melt_continuation
+
+            anchor = _derive_melt_continuation(models)
+            residual["melt"]["native_GD_Cp_at_T_high"] = [
+                anchor["two_state_Cp_at_T_high"], "fix",
+            ]
         for name in ("HM_increment", "SM_increment"):
             residual.get("offset", {}).pop(name, None)
         registry[spec["registry_key"]] = residual

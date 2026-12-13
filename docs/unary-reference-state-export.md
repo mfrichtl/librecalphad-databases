@@ -182,7 +182,7 @@ metadata, export native parameters, or validate the resulting database.
 | `symbolic`, `symbolic_LT`, etc. | Reference-state Gibbs terms obtained by integrating Cp, honoring temperature bounds. |
 | `melt.T_melt`, `a`, `b`, `c` | Piecewise reference-state Gibbs correction. The total Cp must follow the fitter's melt masking, not simply add all models above melting. |
 | `offset.HM`/`SM` or `enthalpy`/`entropy` | Reference-state term `H0-T*S0`, counted once with an explicit reference convention. |
-| `melt.solid_enthalpy`, `solid_entropy` | Legacy affine terms that cancel in the current continuity-matched melt construction. Do not introduce them as extra offsets without defining their intended role. |
+| `melt` | Fixed `T_melt`, `T_high`, and `liquid_Cp`, with derived `A`, `B`, `C`. The builder matches the solid's enthalpy and entropy at the join; the old `solid_enthalpy` and `solid_entropy` fields are unsupported. |
 | `melt.liquid_Cp` | A fitting target used to determine the melt constant, not an extra additive database contribution. |
 | `fit`/`fix`, bounds, optimizer indices, `symbols`, `variable_values`, `Cp_fits.*`, `HM_increment`/`SM_increment` | Instructions, derived values, or provenance; not independent thermodynamic contributions. Preserve provenance, but derive expressions from named coefficients. |
 
