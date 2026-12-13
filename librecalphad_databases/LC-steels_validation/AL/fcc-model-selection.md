@@ -381,3 +381,40 @@ original Ditmars and McDonald enthalpy references. For each new
 \(C_p\) curve integrate relative to each source zero. No optimization
 or adjustment to the calorimetry is performed. Keep Bigdeli Table 2
 and Table 1 fixed at 1 bar and save their unshifted branch checks.
+
+### Frozen-dilation quartic sensitivity
+
+Use the quartic \(C_p\) term from the [first candidate comparison](#first-candidate-comparison)
+as an effective residual solid-side correction to the detached dilation model:
+
+$$
+C_{p,q}(T)=C_{p,0}(T)+q_*\bigl(T/T_*\bigr)^4,\qquad T_*=933.25\ \mathrm K.
+$$
+
+Here \(q_*\geq0\), in J/(mol Al·K), is the additional heat capacity at
+the parent coverage limit, not a liquid anchor. The \(T^5\) Gibbs term in
+both Bigdeli supplements motivates the shape. It is a finite-range
+representation of excess heat capacity beyond the fitted harmonic,
+electronic and thermoelastic terms. Bulk calorimetry does not isolate
+intrinsic anharmonicity from other excess contributions, and neither
+monovacancies nor partial melting are identified by this parameter.
+
+Freeze the parent acoustic–Einstein coefficients, electronic coefficient,
+and thermoelastic inputs. Fit only \(q_*\) to the original 337 FCC rows
+with equal weights on fractional residuals. Quantify remaining changes
+below 100 K. Also evaluate an all-fixed case that closes the parent
+Schmidt \(C_p\) residual at \(T_*\), to test what it would cost to match
+that one point. It is an endpoint diagnostic, not a second optimized
+fit. Extend the complete last solid \(C_p\) by the same 0.223 K as the
+detached Gibbs parent, and integrate the correction relative to that
+parent's FCC reference at 298.15 K.
+
+The proposed change must improve whole-source Ditmars enthalpy increments
+without increasing the absolute Schmidt fusion error relative to the
+parent. Preserve the distinct McDonald reference, and keep Kramer–Nölting
+and both Pochapsky marker families outside the objective. Compare the
+same-temperature liquid–FCC enthalpy at the reported 933.25 K, with the
+published-gap liquid Gibbs parameters and offsets fixed. Report the
+Gibbs crossing residual at the ITS-90 temperature separately, without
+recalibrating the liquid. Keep the primary Bigdeli Table 2 benchmark and
+bulk Table 1 companion at 1 bar outside the objective.

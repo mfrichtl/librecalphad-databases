@@ -641,6 +641,47 @@ PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/fit_joint_energy.py" \
   --output-dir "$al/al-joint-energy-replay"
 ```
 
+### Solid-side quartic sensitivity
+
+The detached [frozen-dilation test](fcc-model-selection.md#frozen-dilation-quartic-sensitivity)
+fits one amplitude \(q_*\) in \(q_*(T/933.25\,\mathrm K)^4\) to the
+same 337 measured FCC \(C_p\) values. The complete acoustic–Einstein
+and thermoelastic model and published-gap liquid are fixed. The
+all-fixed endpoint case matches Schmidt's 33.40 J/(mol Al·K) at
+933.25 K directly.
+
+| Diagnostic | Frozen dilation | Quartic fit | Endpoint match |
+|---|---:|---:|---:|
+| FCC \(C_p\) at 933.25 K (J/(mol Al·K)) | 31.749 | 32.033 | 33.400 |
+| FCC \(C_p\) RMSE, 600 K and above (J/(mol Al·K)) | 0.422 | 0.370 | 0.678 |
+| Kramer–Nölting \(C_p\) RMSE (J/(mol Al·K)) | 0.274 | 0.210 | 0.518 |
+| Pochapsky \(C_p\) RMSE (J/(mol Al·K)) | 1.373 | 1.243 | 0.657 |
+| Ditmars enthalpy RMSE (J/mol Al) | 69.6 | 51.6 | 39.4 |
+| McDonald solid enthalpy RMSE (J/mol Al) | 184.5 | 165.2 | 111.4 |
+| Schmidt fusion residual at 933.25 K (J/mol Al) | +158.2 | +105.4 | −149.0 |
+| \(G_\mathrm{liquid}-G_\mathrm{FCC}\) at 933.473 K (J/mol Al) | 0.0 | +12.8 | +74.1 |
+
+The fit adds 0.284 J/(mol Al·K) at the endpoint, closing 17% of the
+Schmidt gap. Its largest change at a measured temperature below 100 K
+is \(3.45\times10^{-5}\) J/(mol Al·K). It improves independent Ditmars
+enthalpy and moves fusion closer to the measurement, though it remains
+just outside the reported ±100 J/mol interval. Forcing the Schmidt
+endpoint worsens the broader hot-solid and Kramer–Nölting \(C_p\) scores
+despite improving the enthalpy RMSEs. The result supports retaining the
+small quartic as a sensitivity rather than enforcing the endpoint. Both
+1-bar Bigdeli benchmarks remain out of the fit. The liquid was not
+recalibrated, and no XML was generated.
+
+Replay the standalone report and source-hashed evidence from the
+verified joint-energy parent:
+
+```sh
+al=librecalphad_databases/LC-steels_validation/AL
+PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/review_fcc_quartic.py" \
+  --datasets ../ESPEI-datasets --energy-parent "$al/al-joint-energy-001" \
+  --output-dir "$al/al-fcc-quartic-replay"
+```
+
 ## Fit entry criteria
 
 1. Archive and validate the original selected rows and comparison anchors
