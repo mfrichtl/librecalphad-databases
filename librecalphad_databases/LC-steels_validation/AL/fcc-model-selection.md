@@ -309,8 +309,8 @@ optimization, holdout scoring, or assessed parameter change was made.
 
 ## Vacancy and continuation scope
 
-Keep explicit vacancies deferred. The selected observations are bulk
-calorimetry; apply no calculated vacancy subtraction. Compare with both
+Keep explicit database vacancies deferred. The selected observations are bulk
+calorimetry; apply no calculated vacancy subtraction to observations. Compare with both
 Bigdeli references at 1 bar outside the objective: Table 2 is the primary
 vacancy-subtracted comparison, and Table 1 is the companion fit to bulk
 calorimetry. Their difference cannot be used as a vacancy measurement,
@@ -322,3 +322,56 @@ Bigdeli's separate high-temperature continuations. Keep them in the
 metastable FCC continuation separately after reviewing the stable-range
 shape; neither the 1200 K simulation-based breakpoint nor a liquid
 \(C_p\) target constrains this FCC fit.
+
+### Detached equilibrium-monovacancy sensitivity
+
+The formation of equilibrium monovacancies absorbs enthalpy as their
+population grows. Test a near-ambient dilute contribution with
+the [Khellaf–Seeger–Emrick Al quench/dilatometry pair](https://doi.org/10.2320/matertrans.43.186)
+(Eqs. 4 and 7, §4.1, and the monovacancy limit of Eq. B·14). With
+\(g_f=h_f-Ts_f\) per mole of vacancies, the first-order dilute increments
+per mole of Al are
+\[
+x_v=e^{-g_f/(RT)},\qquad
+\Delta G_v=-RTx_v,\qquad
+\Delta H_v=h_fx_v,\qquad
+\Delta C_{p,v}=h_f\,dx_v/dT=\frac{x_vh_f^2}{RT^2}.
+\]
+The fixed enthalpy is 0.65 eV/defect (converted to J/mol vacancies);
+\(s_f/R=0.76\) from the same reduction. The entropy inherits
+Simmons–Balluffi and other dilatometry, but neither coefficient
+is calibrated to the calorimetry being reviewed. The population term
+tends exponentially to zero on cooling. Treat its extension beyond
+the quench range as a sensitivity: divacancies, interactions, and
+temperature-dependent formation enthalpy/entropy can change the rise.
+Compare [Grabowski et al., Eq. (31)](https://doi.org/10.1103/PhysRevB.79.134106)
+and [Glensk et al., Table I](https://doi.org/10.1103/PhysRevX.4.011018).
+
+Lu's §4 Al discussion (p. 73) explicitly neglects small differences
+between macroscopic and lattice expansion. Fig. 3(c) includes
+Simmons–Balluffi; no fit weights or separate vacancy expansivity are
+reported. The assessed \(V_m,\alpha_V\) can therefore already contain
+part of the vacancy expansion. Compare two all-fixed assumptions:
+
+1. Add \(\Delta C_{p,v}\) to the parent with the inputs unchanged.
+2. Before adding the same isobaric increment, remove an assumed full
+   monovacancy volume contribution from the dilation calculation:
+   \(V_{\rm host}=V_m/(1+\eta x_v)\) and
+   \(\alpha_{\rm host}=\alpha_V-\eta x'_v/(1+\eta x_v)\), using
+   the constant \(V_f/V_A=\eta=0.62\) quoted by Khellaf §4.6 from
+   Emrick–McArdle. Evaluate the parent dilation equation with
+   \(D_{S,\rm host}=T V_{\rm host}B_S\alpha_{\rm host}^2\).
+
+The second case is an overlap check: assuming the full modeled volume
+effect is present, holding \(B_S\) fixed, and using a constant formation
+volume ratio beyond its pressure-quench reference are approximations.
+These cases do not bound a statistical or physical uncertainty interval.
+The parent \(C_v\) was fitted to bulk calorimetry and may itself absorb
+some vacancy response. Neither case identifies a vacancy-free \(C_v\) or
+determines a pressure-dependent Gibbs model.
+
+Use the exact 337 parent temperatures and observations and the
+original Ditmars and McDonald enthalpy references. For each new
+\(C_p\) curve integrate relative to each source zero. No optimization
+or adjustment to the calorimetry is performed. Keep Bigdeli Table 2
+and Table 1 fixed at 1 bar and save their unshifted branch checks.

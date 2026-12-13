@@ -9,6 +9,7 @@ from html import escape
 from importlib.metadata import version
 import json
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 
@@ -34,8 +35,10 @@ FIT = "Dilation, refitted"
 FIXED = "Dilation, parent coefficients fixed"
 ACOUSTIC = "Acoustic + qT⁴"
 EXPANDED = "Einstein + qT⁴"
-STYLES = dict(zip((FIT, FIXED, ACOUSTIC, EXPANDED, *BIGDELI),
-                  ("C0-", "C0:", "C1-", "C4-", "C2--", "C3-."), strict=True))
+STYLES = MappingProxyType(dict(zip(
+    (FIT, FIXED, ACOUSTIC, EXPANDED, *BIGDELI), ("C0-", "C0:", "C1-", "C4-", "C2--", "C3-."), strict=True,
+)))
+CP_PANELS = (("Full range", LOW, HIGH), ("Below 100 K", LOW, 100))
 STARTS_AND_BOUNDS = {
     "theta_A": (60.0, (10.0, 1000.0)),
     "theta_E": (300.0, (100.0, 1000.0)),
@@ -43,13 +46,16 @@ STARTS_AND_BOUNDS = {
     "gamma_e": (0.001, (0.0, np.inf)),
 }
 
-CV_EQUATION = (
+CV_DILATION_EQUATIONS = (
     "Cv = 3R[w T³/(T²+θA²)^(3/2) + (1−w) E(θE/T)] + γT, "
     "E(x) = x² exp(−x)/(1−exp(−x))²; R = 8.3145 J/(mol Al·K). "
     "θA and θE in K, w dimensionless, γ in J/(mol Al·K²), T in K. "
     "D_S = T V_m B_S α_V², B_T = B_S Cv/Cp, "
     "Cp = Cv + 2 D_S/(1+sqrt(1+4 D_S/Cv)). "
-    "Cv, Cp and D_S in J/(mol Al·K), V_m in m³/mol Al, B_S and B_T in Pa, α_V in K⁻¹. "
+    "Cv, Cp and D_S in J/(mol Al·K), V_m in m³/mol Al, B_S and B_T in Pa, α_V in K⁻¹."
+)
+CV_EQUATION = (
+    f"{CV_DILATION_EQUATIONS} "
     "Only θA, θE, w and γ are fitted; q=0. The fixed-coefficient comparison uses the saved "
     "acoustic θA, θE, w and γ with the same dilation inputs and q=0, without optimization. "
     "The fitted and fixed dilation curves are limited to 7.152–933.25 K."
@@ -63,6 +69,16 @@ INPUT_EQUATION = (
     "B_S is linear between source rows, blended with the same s over 293–300 K, "
     "with Kamm–Alers alone below and Gerlich–Fisher alone above. Use the 0 K extrapolated "
     "anchor below 20 K and continue the final Gerlich–Fisher slope above 925 K."
+)
+BIGDELI_EQUATIONS = (
+    "Fixed Bigdeli at 1 bar: G = 3Rθ/2 + 3RT ln(1−exp(−θ/T)) + ∑c_n Tⁿ + LT + MT ln(T/1 K); "
+    "H=G−T dG/dT, S=−dG/dT, Cp=−T d²G/dT². G and H in J/mol Al, "
+    "S and Cp in J/(mol Al·K), c_n in J/(mol Al·Kⁿ), L and M in J/(mol Al·K). "
+    "Table 2 / Al_II.TDB is vacancy-subtracted; Table 1 / Al_I.TDB is the bulk companion. "
+    "The upper source branch takes precedence at its knot. Below 298.15 K the "
+    "benchmark is an analytic extension. Neither breakpoint falls within the candidate range; "
+    "superheated FCC and post-1200 K candidate deviations are unavailable. "
+    "No optimization, pressure correction or supplementary ELEMENT AL offsets were applied."
 )
 
 
@@ -181,7 +197,7 @@ def metrics(observed, predicted):
             "bias": float(np.mean(error)), "max_abs": float(np.max(np.abs(error)))}
 
 
-def cp_review(out, rows, cp_curves):
+def cp_review(out, rows, cp_curves, *, styles=STYLES, primary=FIT, panels=CP_PANELS):
     import matplotlib.pyplot as plt
 
     t, y, source = map(np.asarray, zip(*rows, strict=True))
@@ -200,14 +216,14 @@ def cp_review(out, rows, cp_curves):
               ((temp, ref, obs, name, cp, cp-obs, temp < 298.15 if name in BIGDELI else "")
                for name, values in prediction.items() for temp, ref, obs, cp in zip(t, source, y, values, strict=True)))
     grids = []
-    fig, axes = plt.subplots(2, 2, figsize=(13, 8))
-    for column, (title, upper) in enumerate((("Full range", HIGH), ("Below 100 K", 100))):
+    fig, axes = plt.subplots(2, len(panels), figsize=(6.5*len(panels), 8), squeeze=False)
+    for column, (title, lower, upper) in enumerate(panels):
         ax, residual = axes[:, column]
-        grid = np.unique(np.r_[np.linspace(LOW, upper, 601), min(298.15, upper)])
-        selected = t <= upper
+        grid = np.unique(np.r_[np.linspace(lower, upper, 601), np.clip(298.15, lower, upper)])
+        selected = (lower <= t) & (t <= upper)
         for name, curve in cp_curves.items():
             values = curve(grid)
-            style = STYLES[name]
+            style = styles[name]
             ax.plot(grid, values, style, label=name)
             residual.scatter(t[selected], (prediction[name]-y)[selected], s=9, alpha=.6, color=style[:2])
             grids.extend((title, name, temp, cp, temp < 298.15 if name in BIGDELI else "")
@@ -227,13 +243,13 @@ def cp_review(out, rows, cp_curves):
         "source": {label: {name: metrics(y[m], values[m]) for name, values in prediction.items()}
                    for label, m in by_source.items()},
         "candidate_minus_bigdeli": {
-            name: {label: metrics(prediction[name][m], prediction[FIT][m]) for label, m in groups.items()}
+            name: {label: metrics(prediction[name][m], prediction[primary][m]) for label, m in groups.items()}
             for name in BIGDELI
         },
     }
 
 
-def integrated_dilation(inputs, terms, temperatures, reference):
+def integrated_dilation(inputs, terms, temperatures, reference, *, scale_at=None):
     """Integrate the dilation increment by quadrature split at input knots."""
     nodes, weights = np.polynomial.legendre.leggauss(12)
     lower = min(reference, temperatures.min())
@@ -244,12 +260,13 @@ def integrated_dilation(inputs, terms, temperatures, reference):
     t = (edges[:-1]+half)[:, None] + half[:, None]*nodes
     _, h = acoustic_and_einstein(temperatures, terms, R)
     cv_nodes, _ = acoustic_and_einstein(t, terms, R)
-    integral = np.r_[0., np.cumsum(half*(dilation_increment(cv_nodes, inputs.evaluate(t)[-1]) @ weights))]
+    scale = inputs.evaluate(t)[-1] if scale_at is None else scale_at(t)
+    integral = np.r_[0., np.cumsum(half*(dilation_increment(cv_nodes, scale) @ weights))]
     return (h - acoustic_and_einstein(reference, terms, R)[1]
             + integral[np.searchsorted(edges, temperatures)] - integral[np.searchsorted(edges, reference)])
 
 
-def enthalpy_review(out, records, enthalpy_curves, cp_curves, inputs):
+def enthalpy_review(out, records, enthalpy_curves, cp_curves, inputs, *, styles=STYLES, checked=(FIT, FIXED)):
     import matplotlib.pyplot as plt
     from scipy.integrate import quad
 
@@ -269,12 +286,12 @@ def enthalpy_review(out, records, enthalpy_curves, cp_curves, inputs):
             values = curve(t, reference)/1000
             line = curve(grid, reference)/1000
             results[source]["metrics"][label] = metrics(y/1000, values)
-            ax.plot(grid, line, STYLES[label], label=label)
-            residual.scatter(t, values-y/1000, s=12, color=STYLES[label][:2], alpha=.65)
+            ax.plot(grid, line, styles[label], label=label)
+            residual.scatter(t, values-y/1000, s=12, color=styles[label][:2], alpha=.65)
             points.extend((source, label, reference, temp, obs/1000, pred, pred-obs/1000)
                           for temp, obs, pred in zip(t, y, values, strict=True))
             grids.extend((source, label, reference, temp, pred) for temp, pred in zip(grid, line, strict=True))
-        for label in (FIT, FIXED):
+        for label in checked:
             for temp in (t.min(), t.max()):
                 knots = inputs.knots[(reference < inputs.knots) & (inputs.knots < temp)]
                 total = quad(lambda x: cp_curves[label](x).item(), reference, temp, points=knots, epsabs=1e-8)[0]
@@ -328,6 +345,18 @@ def benchmark_details(out, records, temperatures):
     return evidence
 
 
+def bigdeli_curves(source_root):
+    """Fixed 1-bar Cp and same-reference enthalpy curves for both supplements."""
+    cp, h = {}, {}
+    for name, path in BIGDELI.items():
+        def benchmark(t, path=path):
+            return evaluate_bigdeli_fcc(source_root / path, np.atleast_1d(t))
+
+        cp[name] = lambda t, benchmark=benchmark: benchmark(t)["CPM_J_per_mol_K"]
+        h[name] = lambda t, ref, benchmark=benchmark: benchmark(t)["HM_J_per_mol"]-benchmark(ref)["HM_J_per_mol"][0]
+    return cp, h
+
+
 def model_curves(snapshot, parents, inputs, out):
     fitted = snapshot["coefficients"]["symbolic"]
     if set(fitted) != {"theta_A", "theta_E", "w", "gamma_e"}:
@@ -345,12 +374,9 @@ def model_curves(snapshot, parents, inputs, out):
     for name, terms in parents.items():
         cp[name] = lambda t, terms=terms: parent_properties(t, terms)[0]
         h[name] = lambda t, ref, terms=terms: parent_properties(t, terms)[1]-parent_properties(ref, terms)[1]
-    for name, path in BIGDELI.items():
-        def benchmark(t, path=path):
-            return evaluate_bigdeli_fcc(out / "inputs" / path, np.atleast_1d(t))
-
-        cp[name] = lambda t, benchmark=benchmark: benchmark(t)["CPM_J_per_mol_K"]
-        h[name] = lambda t, ref, benchmark=benchmark: benchmark(t)["HM_J_per_mol"]-benchmark(ref)["HM_J_per_mol"][0]
+    bigdeli_cp, bigdeli_h = bigdeli_curves(out / "inputs")
+    cp.update(bigdeli_cp)
+    h.update(bigdeli_h)
     return cp, h, dilated_cp
 
 
@@ -416,14 +442,7 @@ def report(out, summary):
                   "with H_v=3R[w(s_A−θA)²/s_A+(1−w)θE/(exp(θE/T)−1)]+γT²/2, s_A=sqrt(T²+θA²). "
                   "For the parents, add the difference of qT⁵/5 to the H_v increment. "
                   "Enthalpies are in J/mol Al, with no fitted offsets."),
-        paragraph("Fixed Bigdeli at 1 bar: G = 3Rθ/2 + 3RT ln(1−exp(−θ/T)) + ∑c_n Tⁿ + LT + MT ln(T/1 K); "
-                  "H=G−T dG/dT, S=−dG/dT, Cp=−T d²G/dT². G and H in J/mol Al, "
-                  "S and Cp in J/(mol Al·K), c_n in J/(mol Al·Kⁿ), L and M in J/(mol Al·K). "
-                  "Table 2 / Al_II.TDB is vacancy-subtracted; Table 1 / Al_I.TDB is the bulk companion. "
-                  "The upper source branch takes precedence at its knot. Below 298.15 K the "
-                  "benchmark is an analytic extension. Neither breakpoint falls within the candidate range; "
-                  "superheated FCC and post-1200 K candidate deviations are unavailable. "
-                  "No optimization, pressure correction or supplementary ELEMENT AL offsets were applied."),
+        paragraph(BIGDELI_EQUATIONS),
         detail("Fixed Bigdeli coefficients, reference flags and branch jumps", summary["bigdeli"]),
         detail("Fit, source hashes and thermoelastic sensitivity", summary["fit"]),
         "<h2>Heat capacity against reported rows</h2>",

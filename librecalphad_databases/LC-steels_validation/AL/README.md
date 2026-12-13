@@ -488,6 +488,46 @@ plot grids, reconstructed thermoelastic inputs, independent enthalpy
 quadrature checks, unshifted Bigdeli branch probes, and the standalone
 comparison report. The manifest hashes the source snapshots and evidence.
 
+### FCC monovacancy sensitivity
+
+The detached `al-fcc-monovacancy-001/report.html` adds dilute equilibrium
+monovacancies to the dilation candidate as an all-fixed evaluation. The
+[archived Khellaf et al. parameters](https://github.com/mfrichtl/ESPEI-datasets/blob/ec881bb786509171e6700b9889f318a25af451ae/source-data/Khellaf2002-aluminum-monovacancies.md)
+give \(h_f=0.65\) eV per vacancy and \(s_f/R=0.76\). The
+[overlap scenario](fcc-model-selection.md#detached-equilibrium-monovacancy-sensitivity)
+uses the reported formation-to-atomic-volume ratio of 0.62 to remove
+the modeled monovacancy expansion before adding its isobaric \(C_p\).
+Lu combines lattice and macroscopic expansion, so the amount already
+represented by its fitted expansivity is unresolved.
+
+| Diagnostic | Dilation parent | Add vacancies to unchanged dilation | Remove modeled expansion overlap |
+|---|---:|---:|---:|
+| Overall \(C_p\) RMSE (J/(mol Al·K)) | 0.228 | 0.211 | 0.225 |
+| \(C_p\) RMSE at and above 600 K (J/(mol Al·K)) | 0.422 | 0.347 | 0.412 |
+| Schmidt residual at 933.25 K (J/(mol Al·K)) | −1.651 | −1.292 | −1.618 |
+| Ditmars enthalpy RMSE (kJ/mol Al) | 0.070 | 0.059 | 0.067 |
+| McDonald enthalpy RMSE (kJ/mol Al) | 0.185 | 0.172 | 0.182 |
+
+At 933.25 K the model gives \(x_v=6.61\times10^{-4}\) and adds
+0.359 J/(mol Al·K) before accounting for possible overlap. The modeled
+overlap lowers the dilation increment by 0.326 J/(mol Al·K), leaving a net
+increase of 0.033 J/(mol Al·K) in that scenario. Both calculations leave
+the \(C_p\) values below 100 K unchanged at numerical precision. This
+sensitivity shows that the apparent gain depends strongly on the
+thermoelastic reference, and neither case explains the endpoint.
+Both 1-bar Bigdeli curves and their branch probes are retained.
+
+Replay from the repository root using the completed dilation run and
+the two archived monovacancy JSON inputs:
+
+```sh
+al=librecalphad_databases/LC-steels_validation/AL
+PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/review_fcc_monovacancy.py" \
+  --datasets ../ESPEI-datasets \
+  --dilation-parent "$al/al-fcc-dilation-cp-001" \
+  --output-dir "$al/al-fcc-monovacancy-replay"
+```
+
 ### FCC molar volume and expansivity
 
 The detached `al-fcc-volume-001/fcc-al-volume.xml` implements the
