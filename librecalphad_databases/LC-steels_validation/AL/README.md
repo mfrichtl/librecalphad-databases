@@ -379,28 +379,50 @@ reported reference temperature.
    difference is outside the reviewed liquid range and cannot by
    itself distinguish errors in vapor speciation and liquid enthalpy.
 
-### Replay
+### Retained evidence
 
-The local `al-installation-001` review bundle records source/candidate
-hashes, the prior XML and registry, CEF/native parity, and the raw and
-aligned Bigdeli comparisons. To replay into a new directory:
+[`al-installed-fit.tar.xz`](al-installed-fit.tar.xz) is the tracked
+archive for the installed FCC dilation, published-gap liquid, and neutral
+Al I gas. Extract it outside the checkout and verify its hashes:
 
 ```sh
 al=librecalphad_databases/LC-steels_validation/AL
-PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/stage_installation.py" \
-  --prior "$al/al-installation-001/prior.xml" \
-  --refstates ../librecalphad-refstates \
-  --energy-parent "$al/al-joint-energy-001" \
-  --fcc-parent "$al/al-fcc-dilation-cp-001" --cp-parent "$al/al-joint-cp-001" \
-  --output "$al/al-installation-replay"
+evidence=$(mktemp -d)
+tar -xJf "$al/al-installed-fit.tar.xz" -C "$evidence"
+(cd "$evidence" && shasum -a 256 -c SHA256SUMS)
 ```
 
-The validated JSON source snapshots are in `al-joint-energy-001/inputs`;
-the primary and companion Bigdeli records have SHA-256
+| Evidence | Path in the archive |
+|---|---|
+| Installed and prior XML, registry snapshots, native CEF export, parity, and reloaded 1-bar comparisons | `al-installation-001/` |
+| FCC dilation Cp candidate and standalone report | `al-fcc-dilation-cp-001/fcc-dilation/` |
+| Published-gap all-fixed liquid Cp candidate and standalone report | `al-joint-cp-001/liquid-control/` |
+| Carried-forward Gibbs coefficients, predictions, calibration residuals, and identity checks | `al-joint-energy-001/selected/` |
+| Source JSON snapshots, including the fixed gas inputs and both Bigdeli descriptions | `al-joint-energy-001/inputs/` |
+
+`archive-index.json` distinguishes the complete installation bundle from
+the selected snapshots. The original run manifests remain unchanged.
+The `selected/` Gibbs files are filtered derivatives of the original
+multi-case tables and summary; the index records both sets of hashes.
+The unselected fits, sensitivity bundles, and separate volume fixture
+were omitted. The fitted \(C_p\) model still retains its validated
+thermoelastic inputs. The archived subsets support reviewing and
+rechecking the installed assessment; drivers that require complete
+historical comparison runs cannot use the subsets as inputs.
+
+To rerun the [integrity scan and catalog](../../../docs/database-testing.md)
+against the exact prior XML:
+
+```sh
+python -m librecalphad_databases.validation \
+  librecalphad_databases/LC-steels-thermo.xml --catalog validation/lc-steels.json \
+  --against "$evidence/al-installation-001/prior.xml"
+```
+
+The primary and companion Bigdeli source records have SHA-256
 `a04c31074d1fab2ddd3898ed65c76216ef93c4362c4d3acb6a4968e870ea394b`
 and `e6ae100ff795d413a4a72c1d42dc9d9c499cd2aaff620a0d29f6812be09594c3`,
-respectively. Run the [catalog](../../../docs/database-testing.md) against
-the prior XML; the installation passes all 48 rows.
+respectively. The installation passes all 48 catalog rows.
 
 ## Required Bigdeli FCC benchmark
 
@@ -597,9 +619,9 @@ The first detached run, `al-joint-cp-001`, retained all 354 experimental
 rows, including 229 FCC rows below 298.15 K. Its control and expanded
 joint relative norms were 2.55886 and 2.52338. All optimization blocks
 converged; the published liquid control and the gas evaluation were
-all-fixed. The local run bundle contains the selected source JSON and
-hashes, the four condensed candidate reports, the fixed gas comparison,
-and the standalone `report.html`.
+all-fixed. The [retained archive](#retained-evidence) includes the
+published-gap liquid control from that run and the gas inputs carried
+into the Gibbs assessment.
 
 - **FCC:** Releasing \(q\) reduced \(C_p\) RMSE from 1.192 to
   1.002 J/(mol·K) overall and from 1.856 to 0.287 J/(mol·K) at and
@@ -624,7 +646,7 @@ or establish export parity.
 
 ### FCC acoustic follow-up
 
-The local `al-fcc-acoustic-cp-001/report.html` reviews the
+The `al-fcc-acoustic-cp-001` trial evaluated the
 [weighted acoustic–Einstein shape](fcc-model-selection.md#weighted-acousticeinstein-trial).
 The fit reused the exact 337 FCC objective rows, including 229 below
 298.15 K. All five coefficients were fitted together, with no synthetic
@@ -649,13 +671,12 @@ Ditmars and McDonald enthalpy RMSEs rise from 0.045 to 0.360 and
 zeros at 273.15 and 298.15 K. Keep the acoustic trial as evidence
 for the low-temperature lattice contribution. The high-temperature
 and enthalpy regressions leave it unselected as a full-range shape.
-The report retains both unchanged parent shapes, the fixed 1-bar
-benchmarks, source hashes, and independent \(C_p\) and enthalpy
-integration checks.
+The comparison used both unchanged parent shapes, the fixed 1-bar
+benchmarks, and independent \(C_p\) and enthalpy integration checks.
 
 ### FCC thermoelastic dilation follow-up
 
-The detached `al-fcc-dilation-cp-001/report.html` reviews the
+The `al-fcc-dilation-cp-001` run tested the
 [thermoelastic replacement for \(qT^4\)](fcc-model-selection.md#thermal-expansion-correction-supported-range).
 The fit uses modeled \(C_v\) to convert the fixed adiabatic moduli to
 isothermal moduli and refits only \(\theta_A,\theta_E,w,\gamma_e\).
@@ -692,26 +713,12 @@ The \(C_p\) gain and solid enthalpy recovery are partial at the hot
 end; the refit is a shape candidate for review. It has no calibrated
 Gibbs reference or database export.
 
-Replay from the repository root using the two complete parent bundles
-and a new output directory:
-
-```sh
-al=librecalphad_databases/LC-steels_validation/AL
-PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/fit_fcc_dilation.py" \
-  --datasets ../ESPEI-datasets \
-  --acoustic-parent "$al/al-fcc-acoustic-cp-001" \
-  --joint-parent "$al/al-joint-cp-001" \
-  --output-dir "$al/al-fcc-dilation-cp-replay"
-```
-
-The bundle contains the direct-fit candidate, matched observation and
-plot grids, reconstructed thermoelastic inputs, independent enthalpy
-quadrature checks, unshifted Bigdeli branch probes, and the standalone
-comparison report. The manifest hashes the source snapshots and evidence.
+The [archive](#retained-evidence) retains the direct-fit candidate,
+its report, and the thermoelastic evidence used by the selected shape.
 
 ### FCC monovacancy sensitivity
 
-The detached `al-fcc-monovacancy-001/report.html` adds dilute equilibrium
+The detached `al-fcc-monovacancy-001` trial added dilute equilibrium
 monovacancies to the dilation candidate as an all-fixed evaluation. The
 [archived Khellaf et al. parameters](https://github.com/mfrichtl/ESPEI-datasets/blob/ec881bb786509171e6700b9889f318a25af451ae/source-data/Khellaf2002-aluminum-monovacancies.md)
 give \(h_f=0.65\) eV per vacancy and \(s_f/R=0.76\). The
@@ -736,22 +743,12 @@ increase of 0.033 J/(mol Al·K) in that scenario. Both calculations leave
 the \(C_p\) values below 100 K unchanged at numerical precision. This
 sensitivity shows that the apparent gain depends strongly on the
 thermoelastic reference, and neither case explains the endpoint.
-Both 1-bar Bigdeli curves and their branch probes are retained.
-
-Replay from the repository root using the completed dilation run and
-the two archived monovacancy JSON inputs:
-
-```sh
-al=librecalphad_databases/LC-steels_validation/AL
-PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/review_fcc_monovacancy.py" \
-  --datasets ../ESPEI-datasets \
-  --dilation-parent "$al/al-fcc-dilation-cp-001" \
-  --output-dir "$al/al-fcc-monovacancy-replay"
-```
+The 1-bar Bigdeli curves and branch probes are retained with the
+installed-model review.
 
 ### FCC molar volume and expansivity
 
-The detached `al-fcc-volume-001/fcc-al-volume.xml` implements the
+The detached FCC volume fixture implemented the
 [Lu et al. atmospheric Table 1 row](https://github.com/mfrichtl/ESPEI-datasets/blob/master/datasets/1-unary/Al/volume/AL-VOLUME_MODEL_V0-FCC_A1-Lu2005-atmospheric-table-1.json)
 as native `V0` and `VA` on occupied `FCC_A1` `AL:VA`, with site ratios
 1:1 and one mole of Al atoms per mole of formula. The ambient pressure
@@ -816,7 +813,7 @@ The volume-only run did not fit heat capacity.
 
 ## Detached joint Gibbs fit
 
-`al-joint-energy-001/report.html` calibrates the common Gibbs reference for
+The `al-joint-energy-001` run calibrated the common Gibbs reference for
 FCC, two-state liquid, and neutral atomic gas. The FCC dilation candidate
 retains its exact \(C_p\) shape and supplies
 \(H_\mathrm{FCC}(298.15\,\mathrm K)=0\) and the CODATA entropy reference.
@@ -848,19 +845,10 @@ at 2765.73 K is an extrapolation past the 1647.2 K drop-calorimetry
 limit; the JANAF 2790.812 K evaluation is a comparison, not validation
 against independent vapor-pressure measurements.
 
-The report and its CSV files preserve the separate FCC enthalpy references,
-both required Bigdeli comparisons, and independent \(G/H/S/C_p\) identities
-and quadrature checks. This fit is detached numerical evidence; XML
-export and reload parity are separate review steps.
-
-```sh
-al=librecalphad_databases/LC-steels_validation/AL
-PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/fit_joint_energy.py" \
-  --datasets ../ESPEI-datasets \
-  --dilation-parent "$al/al-fcc-dilation-cp-001" \
-  --cp-parent "$al/al-joint-cp-001" \
-  --output-dir "$al/al-joint-energy-replay"
-```
+The [archived selected Gibbs files](#retained-evidence) preserve the
+separate FCC enthalpy references, both required Bigdeli comparisons,
+and independent \(G/H/S/C_p\) identities and quadrature checks. XML
+reload parity is recorded separately in the installation bundle.
 
 ### Solid-side quartic sensitivity
 
@@ -905,16 +893,6 @@ for the quartic sensitivity. Table 2 does better on the independent
 Ditmars enthalpy increments (35 versus 52 J/mol Al). Retain both as
 comparison evidence. The quartic remains a sensitivity, so the existing
 detached joint Gibbs fit stays the reference for export review.
-
-Replay the standalone report and source-hashed evidence from the
-verified joint-energy parent:
-
-```sh
-al=librecalphad_databases/LC-steels_validation/AL
-PYTHONPATH="$PWD" MPLBACKEND=Agg python -B "$al/review_fcc_quartic.py" \
-  --datasets ../ESPEI-datasets --energy-parent "$al/al-joint-energy-001" \
-  --output-dir "$al/al-fcc-quartic-replay"
-```
 
 ## Fit entry criteria
 
