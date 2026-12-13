@@ -323,6 +323,12 @@ metastable FCC continuation separately after reviewing the stable-range
 shape; neither the 1200 K simulation-based breakpoint nor a liquid
 \(C_p\) target constrains this FCC fit.
 
+Leave the Chen–Sundman-style `melt` term used in the Fe fitting workflow
+out of the first joint Al Gibbs fit. It is a modeling convenience for
+continuing a solid branch above melting. If the Al assessment later
+needs that continuation, review it separately from the physical
+FCC–liquid Gibbs crossing and the measured heat of fusion.
+
 ### Detached equilibrium-monovacancy sensitivity
 
 The formation of equilibrium monovacancies absorbs enthalpy as their
