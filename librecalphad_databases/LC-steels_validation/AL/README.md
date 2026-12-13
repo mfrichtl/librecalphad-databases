@@ -672,6 +672,19 @@ small quartic as a sensitivity rather than enforcing the endpoint. Both
 1-bar Bigdeli benchmarks remain out of the fit. The liquid was not
 recalibrated, and no XML was generated.
 
+**Bigdeli discrepancy.** At Schmidt's 933.25 K solid point, the bulk
+Table 1 model gives 33.414 J/(mol Al·K), close to the measured 33.40;
+the vacancy-subtracted Table 2 model gives 31.916. At 900 K, Table 1
+instead overpredicts Schmidt (32.654 versus 31.80). Table 1 was optimized
+against Desai's evaluated thermochemistry and has a much stronger
+solid-side quartic term; the endpoint match does not come from the
+above-melt continuation. Across the seven observations at 850–900 K,
+the \(C_p\) RMSEs are 0.609 for Table 1, 0.544 for Table 2, and 0.488
+for the quartic sensitivity. Table 2 does better on the independent
+Ditmars enthalpy increments (35 versus 52 J/mol Al). Retain both as
+comparison evidence. The quartic remains a sensitivity, so the existing
+detached joint Gibbs fit stays the reference for export review.
+
 Replay the standalone report and source-hashed evidence from the
 verified joint-energy parent:
 
